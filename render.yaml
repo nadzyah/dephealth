@@ -34,6 +34,8 @@ services:
     runtime: docker
     plan: free
     region: frankfurt
+    domains:
+      - api.dephealth.nadzeya.me
     # The build context is the repository root, because the image embeds the
     # migrations and the reference page from outside the crate directory
     dockerfilePath: ./api/Dockerfile
@@ -76,6 +78,8 @@ services:
     name: dephealth-web
     runtime: static
     rootDir: web
+    domains:
+      - dephealth.nadzeya.me
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
     envVars:
