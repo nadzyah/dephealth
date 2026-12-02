@@ -209,7 +209,7 @@ settings and the procedure to reproduce the environment from nothing.
 
 ## Criterion Table
 
-| Declared in the criterion | Where it is implemented | How to verify |
+| Requirement | Implementation | Verification |
 | --- | --- | --- |
 | A current server framework | axum over tokio and hyper, `api/src/http/` | `api/Cargo.toml`, and the router assembled in `api/src/http/mod.rs` |
 | A database, and a layer that maps to it | PostgreSQL, reached through `sqlx` rather than an object mapper | [Data Access](#data-access) argues the choice. Every query is checked against the live schema, so `cargo build` with `SQLX_OFFLINE=true` fails if one has drifted |
