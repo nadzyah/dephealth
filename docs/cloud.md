@@ -71,21 +71,20 @@ work. They are a fallback rather than part of the published interface.
 | Browser to the service | 443 | Anyone. TLS terminated by Render |
 | Render ingress to the container | 8080 | Render only. The port is not published |
 | Service to the database | 5432, private network | The container, by the internal hostname |
-| Anything on the internet to the database | 5432 | Only the addresses in the inbound rules |
+| Anything on the internet to the database | 5432 | Only the addresses in the inbound rule list |
 
-Three things about that last row, because a managed platform differs here from
-a virtual machine.
+That last row needs unpacking, because a managed platform differs here from a
+virtual machine.
 
-The database carries its own inbound rule list, declared in `render.yaml` and
-visible under **dephealth-db → Networking**. The committed list contains one
-entry, `192.0.2.1/32`, an address reserved for documentation that routes
-nowhere, so the committed state admits nothing.
+The database carries an inbound rule list, managed under **dephealth-db →
+Networking** and declared in `render.yaml`. It holds the address of the
+workstation that applies migrations, and `192.0.2.1/32`, an address reserved
+for documentation that routes nowhere and serves as the committed default.
+Connections are also protected by TLS and a SCRAM credential, so an address on
+the list still needs the password.
 
-The workspace carries a second list, which applies on top. A workspace rule of
-`0.0.0.0/0` therefore opens the database whatever the per-resource list says,
-and that is the default a new workspace starts with. It has to be narrowed or
-removed under **Workspace settings → Security**, or the first list has no
-effect.
+Render offers a second list at workspace level, which applies on top of this
+one. It belongs to a paid plan and is not in use here.
 
 Neither list governs the private network. The service reaches the database by
 its internal hostname whatever the rules say, which is why the deployed system
@@ -136,7 +135,7 @@ hand.
 
 ## Before The First Deploy
 
-Four things, none of which costs anything.
+None of the following costs anything.
 
 1. A GitHub repository holding this code, with `render.yaml` at its root on
    the default branch. Render deploys from a connected repository and not from
@@ -274,8 +273,8 @@ Remove any `AAAA` record for those names, and if the zone is on Cloudflare
 leave the records unproxied until the certificate is issued. Render verifies
 the domains and issues the certificates without further action.
 
-Three values then move together, in a second push, because the API address is
-compiled into the bundle at build time and the service decides for itself
+The addresses then move together, in a second push, because the API address
+is compiled into the bundle at build time and the service decides for itself
 which origins it answers:
 
 | Variable | Service | Value |
@@ -299,12 +298,16 @@ curl -s "https://dephealth.nadzeya.me$asset" | grep -c 'api.dephealth.nadzeya.me
 A count of zero means the variable was not present at build time, and the
 bundle is calling `http://localhost:8080`.
 
-### 8. Close the database
+### 8. Narrow the inbound list
 
-Delete the workstation entry added in step 3, and narrow the workspace rule
-under **Workspace settings → Security** so that `0.0.0.0/0` no longer applies
-to the database. What remains is the committed placeholder, which admits
-nothing, and a service that reaches the database over the private network.
+Leave only the addresses that have to reach the database from outside. The
+deployment itself needs none of them, because the service connects over the
+private network, which this list does not govern. An address belongs here only
+while a migration has to be run from that machine.
+
+A later blueprint sync restores the committed list, so an entry added by hand
+is removed by the next push. That fails in the safe direction, but it is worth
+knowing before a migration stops halfway.
 
 ## Keeping The Service Awake
 
@@ -365,5 +368,5 @@ paid database or a different host.
 | List of all deployed resources | [Deployed Resources](#deployed-resources) | Compare against the workspace dashboard, which lists exactly these |
 | At least one managed cloud service | Render Postgres 18, `dephealth-db` | Its own dashboard page: version, plan, backups and connection details are all managed by the provider |
 | Secrets in a cloud secret store or service environment variables | Service environment of `dephealth-api`, listed under [Secrets](#secrets) | **dephealth-api → Environment** shows them, and the repository holds none of their values |
-| Network settings, firewall rules, open ports | [Network and Access](#network-and-access) | **dephealth-db → Networking** for the inbound rules, and the port table above |
+| Network settings, firewall rules, open ports | [Network and Access](#network-and-access) | **dephealth-db → Networking** lists the inbound rules, and the port table above covers which port each path uses |
 | No leftover paid resources after the review | Every resource is on a free plan and the account has no payment method | **Workspace settings → Billing** shows no payment method and nothing billable |
