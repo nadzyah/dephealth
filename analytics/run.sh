@@ -12,8 +12,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 RAW_DIR=data/raw
-OUT_DIR=data/out
 DUCKDB_FILE=data/dephealth.duckdb
+# Absolute and exported, because the load step runs psql from the repository
+# root and psql expands this in a shell of its own
+export OUT_DIR="$PWD/data/out"
 
 command -v duckdb >/dev/null || {
     echo "duckdb is not installed. See analytics/README.md" >&2
@@ -42,10 +44,14 @@ mkdir -p "$RAW_DIR/crates_io" "$RAW_DIR/gh_archive" "$OUT_DIR"
 WINDOW_DAYS="${WINDOW_DAYS:-30}"
 
 echo "downloading the registry dump"
-curl -fsS --retry 3 -o "$RAW_DIR/crates_io/db-dump.tar.gz" \
+curl -fsSL --retry 3 -o "$RAW_DIR/crates_io/db-dump.tar.gz" \
     https://static.crates.io/db-dump.tar.gz
+# Only the four tables 01_raw.sql reads. The dump also carries account data,
+# which has no use here and so is never written to disk
 tar -xzf "$RAW_DIR/crates_io/db-dump.tar.gz" -C "$RAW_DIR/crates_io" \
-    --strip-components=2 --wildcards '*/data/*.csv'
+    --strip-components=2 --wildcards \
+    '*/data/crates.csv' '*/data/versions.csv' \
+    '*/data/version_downloads.csv' '*/data/dependencies.csv'
 rm -f "$RAW_DIR/crates_io/db-dump.tar.gz"
 
 echo "downloading $WINDOW_DAYS days of event archives"

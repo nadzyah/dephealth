@@ -1,0 +1,107 @@
+# The deployment, as one file. Render calls this a Blueprint and reads it from
+# the default branch, so the deployed resources cannot drift from the
+# repository.
+#
+#   https://render.com/docs/blueprint-spec
+#
+# Nothing secret is here. A value the service needs but must not be committed
+# is declared with sync: false, which makes Render ask for it in the dashboard
+# once, or with generateValue: true, which makes Render invent it and keep it.
+#
+# Every resource is on a free plan, so there is nothing to stop paying for.
+
+databases:
+  - name: dephealth-db
+    databaseName: dephealth
+    # The administrator. Migrations, the login roles and the seed run as this
+    # one from a workstation. The service never connects as it
+    user: dephealth_owner
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "18"
+    # Closed to the internet. Everything that serves traffic reaches the
+    # database over the private network instead, which this list does not
+    # govern. The address below is reserved for documentation and routes
+    # nowhere, so it admits nothing. A workstation that has to run migrations
+    # is added under Access Control in the dashboard and removed afterwards
+    ipAllowList:
+      - source: 192.0.2.1/32
+        description: placeholder, no external access
+
+services:
+  - type: web
+    name: dephealth-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    # The build context is the repository root, because the image embeds the
+    # migrations and the reference page from outside the crate directory
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    envVars:
+      # Both, because the image binds this address and Render looks for a
+      # listener on PORT
+      - key: API_BIND
+        value: 0.0.0.0:8080
+      - key: PORT
+        value: 8080
+
+      # The private connection string of dephealth_app_login, pasted once in
+      # the dashboard. The administrator connection string belongs nowhere near
+      # the service
+      - key: API_DATABASE_URL
+        sync: false
+
+      # Invented by Render and kept. The salt must never change after a report
+      # exists, or an existing fingerprint stops matching
+      - key: MANIFEST_SALT
+        generateValue: true
+      - key: API_ADMIN_TOKEN
+        generateValue: true
+
+      # A report link is opened by the browser application, which owns the /r/
+      # route, so this is the web address and not the API address
+      - key: API_PUBLIC_BASE_URL
+        value: https://dephealth-web.onrender.com
+      - key: API_CORS_ORIGINS
+        value: https://dephealth-web.onrender.com
+
+      # Below the connection limit the schema grants dephealth_app_login, and
+      # well below what a free database allows
+      - key: API_POOL_SIZE
+        value: 5
+
+  - type: web
+    name: dephealth-web
+    runtime: static
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      # Read by Vite at build time and compiled into the bundle, so the site is
+      # built for one API address. Everything a browser receives is public
+      - key: VITE_API_BASE_URL
+        value: https://dephealth-api.onrender.com
+    routes:
+      # A single page application owns its routing, so an address the server
+      # does not recognise is the application's to resolve rather than a 404.
+      # This is what makes a pasted report link work on a cold open
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      # The hashed assets are immutable. index.html is not, or a deployment
+      # would not reach anyone still holding the old one
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*
+        name: Cache-Control
+        value: no-cache
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin

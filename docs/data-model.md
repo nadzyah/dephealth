@@ -72,8 +72,10 @@ requirement rather than a type:
   or it has none of them and carries a reason. KPI1 is the share that resolves,
   so the column cannot be half set.
 - `forecast_history_rule` `insufficient_history` is defined as
-  `history_days < 365`, not set by the caller. This is the twelve month rule
-  from UC1.
+  `history_days < 60`, not set by the caller. The registry publishes a trailing
+  window of daily downloads, 92 days in the dump of 2026-11-25, and 30 of them
+  are held back to measure the forecast against, so 60 days is both the longest
+  trailing window the model reads and the most that can be required.
 - `report_entry_resolution_coherent` an entry carries a score or carries the
   reason it has none. A missing score must not read as a good one.
 - `activity_feature_share_at_least_even` with n contributors the most active one

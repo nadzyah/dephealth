@@ -6,7 +6,7 @@
 --
 --   serde, tokio, clap    maintained crates, three years of downloads behind them
 --   failure               abandoned, silent since 2020, high risk
---   tiny-config           younger than twelve months, so no forecast is produced
+--   tiny-config           less than sixty days of downloads, so no forecast
 --   solo-crate            two contributors, so the count is withheld on display
 --   urlless-crate         no repository declared in the registry
 --   gitlab-crate          repository hosted outside GitHub
@@ -259,8 +259,8 @@ SELECT p.id,
     ('clap',        12, 4605468.09,  3776483.84, 5572616.39, 1095, false),
     ('failure',     12,   81647.41,    66950.88,   98793.37, 1095, false),
     ('solo-crate',  12,     247.00,      112.00,     382.00,  800, false),
-    -- younger than twelve months: the forecast is withheld rather than guessed
-    ('tiny-config', 12,       NULL,        NULL,       NULL,  200, true)
+    -- under sixty days of history: the forecast is withheld rather than guessed
+    ('tiny-config', 12,       NULL,        NULL,       NULL,   30, true)
   ) AS f(package_name, horizon_months, point, lower, upper,
          history_days, insufficient)
   JOIN dephealth.package p ON p.name = f.package_name;

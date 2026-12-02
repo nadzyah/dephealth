@@ -43,7 +43,7 @@ reasoning behind the design is in [data-model.md](data-model.md).
 Each table's `CHECK` constraints are listed with it below, and they are the per
 column expectations. A probability lies in the unit interval, a count is not
 negative, a window is one of four values, a resolved package has a repository,
-a forecast needs twelve months of history behind it.
+a forecast needs sixty days of history behind it.
 
 Three kinds of expectation cannot be a constraint.
 

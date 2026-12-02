@@ -23,6 +23,14 @@
 /web/.env.local
 /web/.env
 
+# Models. The environment and the caches are derived, uv.lock is committed
+# because it is what makes a fit reproducible
+/models/.venv/
+__pycache__/
+/models/.pytest_cache/
+/models/.coverage
+/models/mlruns/
+
 # Editors and tooling
 *.swp
 .DS_Store

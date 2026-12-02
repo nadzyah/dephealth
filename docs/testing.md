@@ -1,6 +1,6 @@
 # Testing
 
-The project is tested in five layers, each one placed where the thing it checks
+The project is tested in six layers, each one placed where the thing it checks
 actually lives. The database is tested through the database, the service
 through its own router against a real PostgreSQL, and the screens through a
 browser. Nothing is asserted in a document that a test could assert instead,
@@ -14,6 +14,7 @@ which is why the figures below come from commands rather than from prose.
 | API unit | `cargo test` | 24 | Configuration reading, lockfile parsing, the mapping from a failure to a problem document |
 | API integration | `cargo test --test api` | 21 | The whole axum router against a seeded database, including the test that fails when the generated specification is stale |
 | Client unit | Vitest | 104 | The logic modules, the request layer, the demonstration backing, and the components whose behaviour is not visual |
+| Model package | `pytest` | 33 | The feature derivation in DuckDB, the metrics, the forecast against its baseline, and the command line |
 | End to end | Playwright | 28 | Routing, the loading, empty and failure states, the adaptive layout, at two viewports |
 
 The end to end suite runs against the demonstration build, which answers from
@@ -43,6 +44,21 @@ misleading:
 | `src/api` | 82.79% | 83.72% |
 | `src/hooks` | 82.00% | 79.54% |
 | Whole application | 45.20% | 47.08% |
+
+The model package is measured with `pytest-cov`:
+
+| Module | Statements | Coverage |
+| --- | --- | --- |
+| `metrics.py` | 30 | 100% |
+| `config.py` | 22 | 100% |
+| `features.py` | 41 | 98% |
+| `cli.py` | 40 | 98% |
+| `forecast.py` | 85 | 96% |
+| Whole package | 219 | 98% |
+
+That figure is high because the package is logic throughout: it reads a
+database, derives features and computes numbers, with nothing visual to leave
+uncovered.
 
 The gap between the logic and the whole is deliberate rather than neglected.
 The pages and the presentational components are exercised by Playwright, which
@@ -84,10 +100,15 @@ font size, and the theme survives a reload.
 Stated plainly, since a gap named is worth more than a figure inflated.
 
 The analytical pipeline has one end to end run over a committed fixture (`make
-analytics-test`) and no assertions on individual transformations. The two
-models are not implemented in this repository, so nothing here tests them. The
-screenshots are captured but not compared, so a visual regression would be seen
-by a reader rather than by a test. Accessibility is checked by computation and
+analytics-test`) and no assertions on individual transformations. Of the two
+models, the adoption forecast is implemented in `models/` and tested there; the
+maintenance risk model is not in this repository yet, so nothing here tests it.
+The model tests run against a DuckDB fixture built in the test session rather
+than against the real registry, so they establish that the code is correct and
+not that a fitted model is accurate. Accuracy is a measured figure held in
+`model_metric`, not an assertion. The screenshots are captured but not
+compared, so a visual regression would be seen by a reader rather than by a
+test. Accessibility is checked by computation and
 by measurement rather than by an automated audit: contrast ratios are computed
 from the tokens in `contrast.test.ts`, and target sizes are measured in the
 browser, but no axe-style sweep runs over the pages.
@@ -101,6 +122,8 @@ make api-coverage         # the service with the coverage gate
 make web-test             # the client unit tests
 make web-e2e              # the end to end suite, needs local browsers
 make web-e2e-container    # the same suite in the Playwright image
+
+cd models && uv run pytest    # the model package, which has no make target
 ```
 
 `make web-e2e-container` exists because the suite needs a browser engine, which

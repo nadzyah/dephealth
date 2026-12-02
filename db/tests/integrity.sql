@@ -123,7 +123,7 @@ BEGIN
 END;
 $$;
 
--- 8. A forecast cannot be produced from less than twelve months of history.
+-- 8. A forecast cannot be produced from less than sixty days of history.
 DO $$
 BEGIN
     BEGIN
@@ -134,11 +134,11 @@ BEGIN
             (SELECT id FROM dephealth.package WHERE name = 'tiny-config'),
             (SELECT id FROM dephealth.model WHERE kind = 'adoption_forecast' AND is_current),
             (SELECT min(id) FROM dephealth.ingestion_run),
-            current_date - 2, 12, 900.00, 200, false);
-        RAISE EXCEPTION 'a forecast was accepted on 200 days of history'
+            current_date - 2, 12, 900.00, 30, false);
+        RAISE EXCEPTION 'a forecast was accepted on 30 days of history'
             USING ERRCODE = 'assert_failure';
     EXCEPTION WHEN check_violation THEN
-        RAISE NOTICE 'pass: a forecast requires twelve months of history';
+        RAISE NOTICE 'pass: a forecast requires sixty days of history';
     END;
 END;
 $$;
