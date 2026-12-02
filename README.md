@@ -88,6 +88,8 @@ same targets, so a result obtained locally is the result CI reports.
 - [Data dictionary](docs/data-dictionary.md), every table, column, key,
   constraint, index, routine and grant. Generated from the live schema
 - [Analytical tier](docs/analytics.md), the DuckDB pipeline and its layers
+- [Models](docs/ml.md), the dataset, the preprocessing, the architecture of
+  each model, the measured results and the limitations
 - [Back-end](docs/backend.md), the service architecture, layering, error
   handling, logging, security and the testing it rests on
 - [API documentation](docs/api/README.md), the generated reference, the guides
@@ -96,8 +98,11 @@ same targets, so a result obtained locally is the result CI reports.
   management and the technology choices
 - [Adaptive UI](docs/adaptive-ui.md), breakpoints, the design system, the
   component library and the accessibility verification
-- [Testing](docs/testing.md), the five layers, what each one catches, the
-  coverage figures and what is deliberately not covered
+- [Testing](docs/testing.md), the layers, the scope of each one, the coverage
+  figures and the deliberate gaps
+- [Cloud deployment](docs/cloud.md), the architecture, the deployed resources,
+  the network settings, the secrets and the procedure that reproduces the
+  environment
 - [Interface design](docs/mockups/index.html), the pages, components, states
   and device variants, rendered to PDF by `make mockups`
 - [Browser application](web/README.md), configuration, commands and layout
