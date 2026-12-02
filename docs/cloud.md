@@ -216,7 +216,7 @@ psql $ADMIN_URL -v ON_ERROR_STOP=1 \
 psql $ADMIN_URL -v ON_ERROR_STOP=1 -f db/tests/integrity.sql
 ```
 
-The last command reports seventeen passing tests. If it stops at the privilege
+The last command reports every integrity test passing. If it stops at the privilege
 tests with `permission denied to set role`, the grant at the end of
 `db/roles/create_login_roles.sql` did not run: a managed server's
 administrator is not a superuser, and since PostgreSQL 16 creating a role no

@@ -1,6 +1,6 @@
 # Testing
 
-The project is tested in six layers, each one placed where the thing it checks
+The project is tested in layers, each one placed where the thing it checks
 actually lives. The database is tested through the database, the service
 through its own router against a real PostgreSQL, and the screens through a
 browser. Nothing is asserted in a document that a test could assert instead,
@@ -8,14 +8,17 @@ which is why the figures below come from commands rather than from prose.
 
 ## The Layers
 
-| Layer | Tool | Tests | What it holds to account |
-| --- | --- | --- | --- |
-| Database integrity | `psql`, PL/pgSQL | 17 | Immutability of a stored report, the disclosure threshold on every published view, constraint behaviour, role privileges |
-| API unit | `cargo test` | 24 | Configuration reading, lockfile parsing, the mapping from a failure to a problem document |
-| API integration | `cargo test --test api` | 21 | The whole axum router against a seeded database, including the test that fails when the generated specification is stale |
-| Client unit | Vitest | 104 | The logic modules, the request layer, the demonstration backing, and the components whose behaviour is not visual |
-| Model package | `pytest` | 33 | The feature derivation in DuckDB, the metrics, the forecast against its baseline, and the command line |
-| End to end | Playwright | 28 | Routing, the loading, empty and failure states, the adaptive layout, at two viewports |
+| Layer | Tool | What it holds to account |
+| --- | --- | --- |
+| Database integrity | `psql`, PL/pgSQL | Immutability of a stored report, the disclosure threshold on every published view, constraint behaviour, role privileges |
+| API unit | `cargo test` | Configuration reading, lockfile parsing, the mapping from a failure to a problem document |
+| API integration | `cargo test --test api` | The whole axum router against a seeded database, including the test that fails when the generated specification is stale |
+| Client unit | Vitest | The logic modules, the request layer, the demonstration backing, and the components whose behaviour is not visual |
+| Model package | `pytest` | The panel queries against DuckDB, the metrics against figures worked by hand, each model against its baseline, and the command line |
+| End to end | Playwright | Routing, the loading, empty and failure states, the adaptive layout, at two viewports |
+
+How many tests each layer holds is a question for the command that runs it,
+which is why no number is written here to go stale.
 
 The end to end suite runs against the demonstration build, which answers from
 the captured fixtures, so it needs neither the service nor a database. That is
@@ -47,14 +50,15 @@ misleading:
 
 The model package is measured with `pytest-cov`:
 
-| Module | Statements | Coverage |
-| --- | --- | --- |
-| `metrics.py` | 30 | 100% |
-| `config.py` | 22 | 100% |
-| `features.py` | 41 | 98% |
-| `cli.py` | 40 | 98% |
-| `forecast.py` | 85 | 96% |
-| Whole package | 219 | 98% |
+| Module | Coverage |
+| --- | --- |
+| `config.py` | 100% |
+| `metrics.py` | 99% |
+| `features.py` | 98% |
+| `cli.py` | 98% |
+| `forecast.py` | 96% |
+| `risk.py` | 96% |
+| Whole package | 97% |
 
 That figure is high because the package is logic throughout: it reads a
 database, derives features and computes numbers, with nothing visual to leave
@@ -100,12 +104,10 @@ font size, and the theme survives a reload.
 Stated plainly, since a gap named is worth more than a figure inflated.
 
 The analytical pipeline has one end to end run over a committed fixture (`make
-analytics-test`) and no assertions on individual transformations. Of the two
-models, the adoption forecast is implemented in `models/` and tested there; the
-maintenance risk model is not in this repository yet, so nothing here tests it.
-The model tests run against a DuckDB fixture built in the test session rather
-than against the real registry, so they establish that the code is correct and
-not that a fitted model is accurate. Accuracy is a measured figure held in
+analytics-test`) and no assertions on individual transformations. The model
+tests run against DuckDB fixtures built in the test session rather than against
+the real registry, so they establish that the code is correct and not that a
+fitted model is accurate. Accuracy is a measured figure held in
 `model_metric`, not an assertion. The screenshots are captured but not
 compared, so a visual regression would be seen by a reader rather than by a
 test. Accessibility is checked by computation and
