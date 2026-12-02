@@ -62,3 +62,81 @@ def concordance_index(event_time: np.ndarray, score: np.ndarray, event: np.ndarr
     if comparable == 0:
         raise ValueError("no comparable pairs, so no concordance index exists")
     return concordant / comparable
+
+
+def censoring_survival(event_time: np.ndarray, event: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Kaplan-Meier estimate of the censoring distribution, as a step function.
+
+    The Brier score below weights each observation by the chance of it still
+    being under observation when it was, which is what stops censoring from
+    flattering a model that only scores the packages it kept.
+    """
+
+    time = np.asarray(event_time, dtype=float)
+    censored = ~np.asarray(event, dtype=bool)
+    order = np.argsort(time, kind="stable")
+    time = time[order]
+    censored = censored[order]
+
+    distinct = np.unique(time)
+    survival = np.ones(len(distinct), dtype=float)
+    running = 1.0
+    for index, moment in enumerate(distinct):
+        at_risk = float((time >= moment).sum())
+        lost = float((censored & (time == moment)).sum())
+        if at_risk > 0 and lost > 0:
+            running *= 1.0 - lost / at_risk
+        survival[index] = running
+    return distinct, survival
+
+
+def step_value(times: np.ndarray, values: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """The value of a right continuous step function at each point of at."""
+
+    position = np.searchsorted(times, np.asarray(at, dtype=float), side="right") - 1
+    position = np.clip(position, 0, len(values) - 1)
+    return values[position]
+
+
+def integrated_brier_score(
+    grid: np.ndarray,
+    survival: np.ndarray,
+    event_time: np.ndarray,
+    event: np.ndarray,
+) -> float:
+    """Graf's integrated Brier score, lower being better.
+
+    survival holds one column per observation and one row per point of grid,
+    which is the shape a fitted survival function comes in. An observation
+    already censored before a point contributes nothing there, and the rest are
+    weighted by the inverse of the censoring survival.
+    """
+
+    grid = np.asarray(grid, dtype=float)
+    survival = np.asarray(survival, dtype=float)
+    time = np.asarray(event_time, dtype=float)
+    observed = np.asarray(event, dtype=bool)
+
+    if survival.shape[0] != len(grid):
+        raise ValueError("survival needs one row per point of the grid")
+    if len(grid) < 2:
+        raise ValueError("an integral needs at least two points")
+
+    moments, censor_survival = censoring_survival(time, observed)
+    weight_at_failure = step_value(moments, censor_survival, time)
+    scores = np.empty(len(grid), dtype=float)
+
+    for index, moment in enumerate(grid):
+        probability = survival[index]
+        weight_now = max(float(step_value(moments, censor_survival, np.array([moment]))[0]), 1e-12)
+        failed = observed & (time <= moment)
+        surviving = time > moment
+
+        contribution = np.zeros(len(time), dtype=float)
+        contribution[failed] = (probability[failed] ** 2) / np.maximum(
+            weight_at_failure[failed], 1e-12
+        )
+        contribution[surviving] = ((1.0 - probability[surviving]) ** 2) / weight_now
+        scores[index] = contribution.mean()
+
+    return float(np.trapezoid(scores, grid) / (grid[-1] - grid[0]))

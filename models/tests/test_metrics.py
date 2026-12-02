@@ -7,6 +7,7 @@ which is why neither of these is imported from a library.
 import numpy as np
 import pytest
 
+from dephealth_models import metrics
 from dephealth_models.metrics import concordance_index, mae, smape
 
 
@@ -80,4 +81,56 @@ def test_no_comparable_pairs_is_refused_rather_than_guessed():
             event_time=np.array([10.0, 50.0]),
             score=np.array([0.5, 0.5]),
             event=np.array([False, False]),
+        )
+
+
+def test_the_censoring_curve_falls_only_where_something_was_censored():
+    moments, survival = metrics.censoring_survival(
+        np.array([1.0, 2.0, 3.0]), np.array([1, 0, 1])
+    )
+
+    # nothing censored at 1, one of the two still at risk censored at 2, and
+    # the last one observed rather than censored
+    assert list(moments) == [1.0, 2.0, 3.0]
+    assert survival == pytest.approx([1.0, 0.5, 0.5])
+
+
+def test_a_step_function_holds_its_value_until_the_next_point():
+    times = np.array([0.0, 5.0, 10.0])
+    values = np.array([1.0, 0.8, 0.4])
+
+    read = metrics.step_value(times, values, np.array([-1.0, 0.0, 4.9, 5.0, 99.0]))
+    assert list(read) == [1.0, 1.0, 1.0, 0.8, 0.4]
+
+
+def test_the_brier_score_of_an_indifferent_model_is_a_quarter():
+    # no censoring, so every weight is one, and a model that says one half
+    # everywhere is wrong by one half everywhere
+    grid = np.array([0.0, 1.0])
+    survival = np.full((2, 2), 0.5)
+
+    score = metrics.integrated_brier_score(
+        grid, survival, np.array([0.5, 2.0]), np.array([1, 1])
+    )
+    assert score == pytest.approx(0.25)
+
+
+def test_a_model_that_knows_the_outcome_scores_better_than_one_that_does_not():
+    grid = np.array([0.0, 1.0, 2.0])
+    event_time = np.array([0.5, 2.5])
+    event = np.array([1, 1])
+
+    # the first fails early and the second late, and the curves say so
+    knowing = np.array([[1.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
+    indifferent = np.full((3, 2), 0.5)
+
+    assert metrics.integrated_brier_score(
+        grid, knowing, event_time, event
+    ) < metrics.integrated_brier_score(grid, indifferent, event_time, event)
+
+
+def test_an_integral_needs_more_than_one_point():
+    with pytest.raises(ValueError, match="at least two points"):
+        metrics.integrated_brier_score(
+            np.array([0.0]), np.zeros((1, 1)), np.array([1.0]), np.array([1])
         )

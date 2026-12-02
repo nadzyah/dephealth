@@ -15,7 +15,7 @@ import sys
 import duckdb
 import structlog
 
-from . import forecast
+from . import forecast, risk
 from .config import Settings, configure_logging
 
 log = structlog.get_logger(__name__)
@@ -37,6 +37,14 @@ def command_forecast_backtest(arguments: argparse.Namespace, settings: Settings)
     return 0
 
 
+def command_risk_backtest(arguments: argparse.Namespace, settings: Settings) -> int:
+    as_of = dt.date.fromisoformat(arguments.as_of) if arguments.as_of else None
+    with open_features(settings) as connection:
+        results = risk.backtest(connection, as_of=as_of, seed=arguments.seed)
+    print(json.dumps(results, indent=2))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="dephealth-models", description=__doc__)
     root.add_argument("--log-format", choices=("json", "text"), default=None)
@@ -49,6 +57,16 @@ def parser() -> argparse.ArgumentParser:
     backtest.add_argument("--as-of", default=None, help="default: thirty days before the last day")
     backtest.add_argument("--seed", type=int, default=20261125)
     backtest.set_defaults(handler=command_forecast_backtest)
+
+    risk_backtest = commands.add_parser(
+        "risk-backtest",
+        help="fit the risk model to the left of a date and follow packages to the right",
+    )
+    risk_backtest.add_argument(
+        "--as-of", default=None, help="default: ninety days before the last day of activity"
+    )
+    risk_backtest.add_argument("--seed", type=int, default=20261125)
+    risk_backtest.set_defaults(handler=command_risk_backtest)
 
     return root
 

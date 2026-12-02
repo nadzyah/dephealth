@@ -213,15 +213,18 @@ VALUES
     ('adoption_forecast', 'seasonal_naive', '1', true,  false,
      now() - interval '2 days', current_date - 1095, current_date - 180,
      '{"season_length_days": 7}'),
-    ('adoption_forecast', 'theta', '1', false, true,
-     now() - interval '2 days', current_date - 1095, current_date - 180,
-     '{"deseasonalise": true, "season_length_days": 7, "theta": 2.0}'),
-    ('maintenance_risk', 'uninformative', '1', true, false,
-     now() - interval '2 days', current_date - 1095, current_date - 180,
+    ('adoption_forecast', 'global_gradient_boosting', '1', false, true,
+     now() - interval '2 days', current_date - 92, current_date - 30,
+     '{"loss": "absolute_error", "max_iter": 300, "learning_rate": 0.08,
+       "max_leaf_nodes": 31, "min_samples_leaf": 40, "l2_regularization": 1.0,
+       "target": "log1p of the daily mean"}'),
+    ('maintenance_risk', 'days_since_last_event', '1', true, false,
+     now() - interval '2 days', current_date - 180, current_date - 90,
      '{}'),
     ('maintenance_risk', 'cox_proportional_hazards', '1', false, true,
-     now() - interval '2 days', current_date - 1095, current_date - 180,
-     '{"penaliser": "l2", "alpha": 0.1, "ties": "efron"}'),
+     now() - interval '2 days', current_date - 180, current_date - 90,
+     '{"penaliser": "l2", "alpha": 0.1, "history_days": 90,
+       "horizon_days": 90, "cessation_gap_days": 30}'),
     ('download_anomaly', 'stl_residual', '1', false, true,
      now() - interval '2 days', current_date - 1095, current_date - 180,
      '{"period_days": 7, "threshold_sigma": 3.0}');
@@ -229,12 +232,13 @@ VALUES
 INSERT INTO dephealth.model_metric (model_id, metric, value, evaluated_on_packages)
 SELECT m.id, s.metric, s.value, s.packages
   FROM (VALUES
-    ('seasonal_naive',           'smape',                  31.40, 412),
-    ('theta',                    'smape',                  24.80, 412),
-    ('theta',                    'mae',                 18420.00, 412),
-    ('uninformative',            'concordance_index',       0.500, 1184),
-    ('cox_proportional_hazards', 'concordance_index',       0.681, 1184),
-    ('cox_proportional_hazards', 'integrated_brier_score',  0.148, 1184)
+    ('seasonal_naive',           'smape',                  33.24, 6611),
+    ('seasonal_naive',           'mae',               300995.87, 6611),
+    ('global_gradient_boosting', 'smape',                  24.82, 6611),
+    ('global_gradient_boosting', 'mae',               230359.63, 6611),
+    ('days_since_last_event',    'concordance_index',      0.7431, 20926),
+    ('cox_proportional_hazards', 'concordance_index',      0.7917, 20926),
+    ('cox_proportional_hazards', 'integrated_brier_score', 0.1527, 20926)
   ) AS s(model_name, metric, value, packages)
   JOIN dephealth.model m ON m.name = s.model_name;
 
