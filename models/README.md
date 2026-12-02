@@ -7,7 +7,7 @@ time does not depend on how long a fit takes.
 [The model documentation](../docs/ml.md) covers the data, the design and the
 measured results. This file covers running it.
 
-## What it reads and writes
+## Inputs and outputs
 
 Everything is read from the analytical tier, the DuckDB database left behind
 by `analytics/run.sh`, where the aggregation is already done. One row per
@@ -49,7 +49,7 @@ a follow up of ninety. That is shorter than the abandonment rule the serving
 schema applies, because the event history is a hundred and eighty days and the
 abandonment rule is a hundred and eighty days of silence, so no abandonment can
 be watched from beginning to end. [The model
-documentation](../docs/ml.md#the-two-definitions-of-stopping) sets out what
+documentation](../docs/ml.md#cessation-and-abandonment) sets out what
 follows from that.
 
 The baseline is the strongest single factor, days since the last event, for
@@ -72,7 +72,7 @@ uv run pytest -q --cov=dephealth_models        # the tests
 
 Configuration is environment only:
 
-| Variable | Default | Meaning |
+| Variable | Default | Description |
 | --- | --- | --- |
 | `MODELS_FEATURE_DB` | `analytics/data/dephealth.duckdb` | the analytical database to read features from |
 | `MODELS_DATABASE_URL` | unset | the serving database, as the ingestion role. Read but not yet used |

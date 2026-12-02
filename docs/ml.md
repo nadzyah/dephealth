@@ -4,10 +4,10 @@ The models are fitted offline and serve from a table. Nothing is computed
 while a request is in flight: a score is read, so response time does not
 depend on how long a fit takes.
 
-| Model | Question | Target | Measure |
+| Model | Objective | Target | Measure |
 | --- | --- | --- | --- |
-| Adoption forecast | How much will this package be used next month | Downloads in the 30 days after the assessment | sMAPE against a seasonal naive baseline |
-| Maintenance risk | How likely is work on this package to stop | Time until development ceases, right censored | Concordance index against the strongest single factor |
+| Adoption forecast | Expected use over the coming month | Downloads in the 30 days after the assessment | sMAPE against a seasonal naive baseline |
+| Maintenance risk | Likelihood that development ceases | Time until development ceases, right censored | Concordance index against the strongest single factor |
 
 The code is `models/`, a package of its own with its own environment, because
 it is the only part of the system written in Python. [Its
@@ -18,7 +18,7 @@ data, the design, and what the figures mean.
 
 Everything comes from two public sources and nothing from a vendor.
 
-| Source | What it gives | Size as used here |
+| Source | Content | Extent as used here |
 | --- | --- | --- |
 | crates.io database dump | Packages, versions, publication dates, daily downloads | 386,813 packages, 3,812,653 versions, 12,285,370 package-days of downloads |
 | GH Archive | Development events on the repository each package names | 13,260,812 events over 2026-05-29 to 2026-11-24, across 139,052 packages |
@@ -56,7 +56,7 @@ of the analytical tier is that nothing that large is ever loaded into memory.
 `models/src/dephealth_models/features.py` builds a panel at an observation
 date, with trailing windows to its left and the target to its right.
 
-| Step | What it does |
+| Step | Description |
 | --- | --- |
 | Windows | Mean daily downloads over the trailing 7, 28 and 62 days, the standard deviation over 28, the weekday and weekend means over 28, and the count of zero days over 62 |
 | Releases | Total releases, releases in the trailing year, and days since the last unyanked release, all as at the observation date |
@@ -65,10 +65,10 @@ date, with trailing windows to its left and the target to its right.
 | Filling | A package with no release at all is given a gap longer than the registry has existed, rather than a null the model would have to interpret |
 | Target | Mean daily downloads over the 30 days after the observation date, multiplied out to a monthly total. The fit is on `log1p` of it, because the error that matters is relative |
 
-Packages are then withheld on two rules, and both are reported rather than
-hidden:
+Packages are then withheld on the criteria below, each of which is reported
+rather than hidden:
 
-| Rule | Packages withheld | Why |
+| Criterion | Packages withheld | Rationale |
 | --- | --- | --- |
 | Fewer than 60 days of history | 161,265 | The same condition the serving schema applies, so a row dropped here is a row served with `insufficient_history` set |
 | Under one download a day on average | 111,482 | Predicting zero from zero is not evidence that a model works |
@@ -82,7 +82,7 @@ honest one: the registry's long tail is packages nobody downloads.
 activity fact, with a covariate window to the left of the observation date and
 a follow up to its right.
 
-| Step | What it does |
+| Step | Description |
 | --- | --- |
 | Covariates | Over the 90 days before the observation date: days since the last event, total events, the sum and the maximum of the daily distinct contributor counts, the share of events that are commits, the mean share held by the busiest contributor, the share of days with any activity at all |
 | Releases and age | Days since the last unyanked release, and the age of the package in the registry |
@@ -99,7 +99,7 @@ healthy.
 104,633 packages, of which 67.9% are observed to cease and the rest are
 censored.
 
-## Why Censoring Rather Than A Label
+## Rationale For A Censored Target
 
 The obvious design is a classifier: label each package abandoned or healthy
 and fit to the label. It is wrong here, and the reason is worth setting out
@@ -119,7 +119,7 @@ of the labels are manufactured. The concordance index compares pairs that are
 genuinely comparable, which means pairs where the earlier of the two was
 observed to fail, and skips the rest.
 
-## The Two Definitions Of Stopping
+## Cessation And Abandonment
 
 The serving schema defines abandonment as 180 days of consecutive silence, and
 `/api/v1/meta` reports that definition to every caller. The risk model uses 30
@@ -151,7 +151,7 @@ of behaviour. Cross-sectional learning is what makes the short window usable.
 Gradient boosted regression trees, `HistGradientBoostingRegressor`, on the
 log of the target:
 
-| Setting | Value | Why |
+| Hyperparameter | Value | Rationale |
 | --- | --- | --- |
 | Loss | Absolute error | The target is heavy tailed and a squared loss would be decided by a handful of enormous packages |
 | Iterations | 300, with early stopping on a held-back tenth | Enough to fit, stopped before it memorises |
@@ -177,7 +177,7 @@ good, and a model that cannot beat that guess has earned nothing.
 Packages are divided 60, 20 and 20 per cent by a seeded permutation, so a
 package is in the same part on every run and no package is in two parts.
 
-## What The Models Score
+## Measured Results
 
 Both figures come from a backtest: fit to the left of an observation date,
 measure to the right of it, never on a row the fit has seen.
@@ -238,7 +238,7 @@ The integrated Brier score is Graf's, weighted by a Kaplan-Meier estimate of
 the censoring distribution, which is what stops a model from being flattered
 by the packages it kept.
 
-## Using It
+## Usage
 
 The package manages its own environment with `uv`.
 
@@ -247,7 +247,7 @@ cd models
 uv sync
 ```
 
-| Command | What it does |
+| Command | Description |
 | --- | --- |
 | `uv run dephealth-models forecast-backtest` | Fits the forecast to the left of a date and measures it to the right, against the baseline |
 | `uv run dephealth-models risk-backtest` | The same for the risk model, with the survival panel and both measures |
@@ -260,7 +260,7 @@ either way.
 
 Configuration is environment only:
 
-| Variable | Default | Meaning |
+| Variable | Default | Description |
 | --- | --- | --- |
 | `MODELS_FEATURE_DB` | `analytics/data/dephealth.duckdb` | The analytical database to read from |
 | `MODELS_DATABASE_URL` | unset | The serving database, as the ingestion role |
@@ -276,7 +276,7 @@ and 90 of follow up. The ingestion window has to be widened before a risk
 model can be fitted
 ```
 
-## What This Does Not Yet Do
+## Limitations
 
 Stated here rather than discovered by a reader.
 
@@ -316,14 +316,14 @@ without any of it.
 
 ## Criterion Table
 
-| Declared in the criterion | Where it is implemented | How to verify |
+| Requirement | Implementation | Verification |
 | --- | --- | --- |
 | Repository with visible commit history | This repository | The commit log |
-| Installation and running instructions | [The package README](../models/README.md) and [Using It](#using-it) above | `cd models && uv sync && uv run pytest -q` |
+| Installation and running instructions | [The package README](../models/README.md) and [Usage](#usage) above | `cd models && uv sync && uv run pytest -q` |
 | No keys, passwords or tokens in the repository | Configuration is environment only, `models/src/dephealth_models/config.py` | `grep -rn "MODELS_" models/src` shows every value the package reads |
 | Description of the dataset | [The Dataset](#the-dataset) | Both sources are public, and the row counts are the ones the analytical tier reports |
 | Model architecture | [Architecture](#architecture) | `models/src/dephealth_models/forecast.py` and `risk.py` |
 | Preprocessing steps | [Preprocessing](#preprocessing) | The panel queries in `features.py` and `risk.py`, and the derivation beneath each |
-| Usage guide | [Using It](#using-it) | Run either command against an analytical database |
-| Measured results rather than asserted ones | [What The Models Score](#what-the-models-score) | `uv run dephealth-models forecast-backtest` and `risk-backtest` print every figure in those tables, given an analytical database built by [the pipeline](analytics.md). Without one, the test suite runs the same code against a fixture |
+| Usage guide | [Usage](#usage) | Run either command against an analytical database |
+| Measured results rather than asserted ones | [Measured Results](#measured-results) | `uv run dephealth-models forecast-backtest` and `risk-backtest` print every figure in those tables, given an analytical database built by [the pipeline](analytics.md). Without one, the test suite runs the same code against a fixture |
 | Tests | `models/tests/` | `uv run pytest -q --cov=dephealth_models`, which reports both the count and the coverage |
