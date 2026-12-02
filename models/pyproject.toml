@@ -1,0 +1,31 @@
+[project]
+name = "dephealth-models"
+version = "0.1.0"
+description = "Fits the adoption forecast and maintenance risk models and writes their output to the serving database"
+readme = "README.md"
+authors = [
+    { name = "Nadzeya Hutsko", email = "nh@nadzeya.me" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "duckdb>=1.4.5",
+    "lifelines>=0.30.0",
+    "numpy>=2.0.2",
+    "pandas>=2.3.3",
+    "psycopg[binary]>=3.2.13",
+    "scikit-learn>=1.6.1",
+    "structlog>=25.5.0",
+]
+
+[project.scripts]
+dephealth-models = "dephealth_models.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.2",
+    "pytest-cov>=7.1.0",
+]
