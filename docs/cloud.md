@@ -39,16 +39,16 @@ cold start. The service is a container, so it holds no replica while nobody is
 asking, which is what keeps it inside the free allowance.
 
 The consequence of that second choice is a delay of about a minute on the
-first request after fifteen idle minutes. [Keeping The Service
-Awake](#keeping-the-service-awake) below removes it without leaving the free
+first request after fifteen idle minutes. [Service
+Availability](#service-availability) below removes it without leaving the free
 allowance.
 
 ## Deployed Resources
 
-| Resource | Type | Plan | Why it is there |
+| Resource | Type | Plan | Purpose |
 | --- | --- | --- | --- |
 | `dephealth-db` | Render Postgres 18 | Free, 1 GB | The managed service. Holds the serving schema |
-| `dephealth` | Database inside it | n/a | What the migrations create |
+| `dephealth` | Database inside it | n/a | The target of the migrations |
 | `dephealth-api` | Web service, Docker runtime | Free | The axum service, built from `api/Dockerfile` |
 | `dephealth-web` | Static site | Free | The built bundle, served from a CDN |
 | `dephealth.nadzeya.me` | Custom domain on the static site | Included | The public address |
@@ -104,7 +104,7 @@ because inside a container a loopback bind would refuse Render's ingress, and
 
 Nothing secret is in the repository, and nothing secret is in `render.yaml`.
 
-| Secret | Where it lives | How it got there |
+| Secret | Location | Provenance |
 | --- | --- | --- |
 | `API_DATABASE_URL` | Service environment, `dephealth-api` | `sync: false` in the blueprint, so Render asks for it once in the dashboard and never reads it from the repository |
 | `MANIFEST_SALT` | Service environment, `dephealth-api` | `generateValue: true`, so Render invented it and keeps it. It exists in no file anywhere |
@@ -133,7 +133,7 @@ fingerprint matching. `generateValue` produces the value once and keeps it
 across deployments, which is why it is used rather than a variable set by
 hand.
 
-## Before The First Deploy
+## Prerequisites
 
 None of the following costs anything.
 
@@ -147,7 +147,7 @@ None of the following costs anything.
 4. A domain, if the deployment is to have one. Two DNS records are needed and
    they are given in step 7.
 
-## Deploying From Nothing
+## Deployment Procedure
 
 ### 1. Give Render access to the repository
 
@@ -309,7 +309,7 @@ A later blueprint sync restores the committed list, so an entry added by hand
 is removed by the next push. That fails in the safe direction, but it is worth
 knowing before a migration stops halfway.
 
-## Keeping The Service Awake
+## Service Availability
 
 A free web service sleeps after fifteen idle minutes and takes about a minute
 to wake. The free allowance is 750 instance hours a month and a full month is
@@ -327,7 +327,7 @@ the cost of keeping the service warm is one request per ten minutes.
 The static site has no instance and never sleeps, so the page itself is always
 immediate.
 
-## Reading the Logs
+## Log Inspection
 
 The service logs in JSON, one object per line, through `tracing`. Both
 services stream to **Logs** on their dashboard page, which is searchable and
@@ -342,7 +342,7 @@ Each response carries an `x-request-id`, and the same value appears on every
 log line belonging to that request, so a reported failure can be traced from a
 browser's network panel to the lines that produced it.
 
-## Removing Everything
+## Decommissioning
 
 Nothing here is a paid resource, so nothing has to be removed to stop a
 charge. To remove it anyway:
@@ -358,12 +358,12 @@ paid database or a different host.
 
 ## Criterion Table
 
-| Declared in the criterion | Where it is implemented | How to verify |
+| Requirement | Implementation | Verification |
 | --- | --- | --- |
 | Public link to the deployed application, reachable throughout the review | `dephealth-web`, served at `dephealth.nadzeya.me`, kept awake as described above | Open it. No credentials needed |
 | Repository with visible commit history | This repository | The commit log |
 | No keys, passwords or tokens in the repository | `render.yaml` uses `sync: false` and `generateValue`, and `.env` is ignored at `.gitignore:2` | The `grep` under [Secrets](#secrets) returns no values |
-| Step by step deployment and configuration, sufficient to reproduce the environment | [Deploying From Nothing](#deploying-from-nothing) | Follow it against an empty Render account |
+| Step by step deployment and configuration, sufficient to reproduce the environment | [Deployment Procedure](#deployment-procedure) | Follow it against an empty Render account |
 | Cloud architecture description | [Architecture](#architecture) | The diagram and the resource table |
 | List of all deployed resources | [Deployed Resources](#deployed-resources) | Compare against the workspace dashboard, which lists exactly these |
 | At least one managed cloud service | Render Postgres 18, `dephealth-db` | Its own dashboard page: version, plan, backups and connection details are all managed by the provider |

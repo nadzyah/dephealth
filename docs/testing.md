@@ -8,7 +8,7 @@ which is why the figures below come from commands rather than from prose.
 
 ## The Layers
 
-| Layer | Tool | What it holds to account |
+| Layer | Tool | Scope |
 | --- | --- | --- |
 | Database integrity | `psql`, PL/pgSQL | Immutability of a stored report, the disclosure threshold on every published view, constraint behaviour, role privileges |
 | API unit | `cargo test` | Configuration reading, lockfile parsing, the mapping from a failure to a problem document |
@@ -17,8 +17,8 @@ which is why the figures below come from commands rather than from prose.
 | Model package | `pytest` | The panel queries against DuckDB, the metrics against figures worked by hand, each model against its baseline, and the command line |
 | End to end | Playwright | Routing, the loading, empty and failure states, the adaptive layout, at two viewports |
 
-How many tests each layer holds is a question for the command that runs it,
-which is why no number is written here to go stale.
+The number of tests in each layer is reported by the command that runs it, so
+no figure is recorded here to fall out of date.
 
 The end to end suite runs against the demonstration build, which answers from
 the captured fixtures, so it needs neither the service nor a database. That is
@@ -73,7 +73,7 @@ layout, which is precisely where a layout defect hides. The split is therefore:
 logic is covered by unit tests and is held high, screens are covered end to end
 at two viewports, and the one number that gates a build is the service's.
 
-## What Each Layer Catches
+## Scope Of Each Layer
 
 The database tests exist because the strongest guarantees in this project are
 schema-level. A stored report must not follow the live score, a contributor
@@ -99,7 +99,7 @@ navigation is reachable at every width, nothing scrolls sideways, a touch
 target is at least 44 pixels on a phone, the layout survives doubling the root
 font size, and the theme survives a reload.
 
-## What Is Not Covered
+## Coverage Gaps
 
 Stated plainly, since a gap named is worth more than a figure inflated.
 
@@ -115,7 +115,7 @@ by measurement rather than by an automated audit: contrast ratios are computed
 from the tokens in `contrast.test.ts`, and target sizes are measured in the
 browser, but no axe-style sweep runs over the pages.
 
-## Running Them
+## Test Execution
 
 ```
 make test                 # the database integrity tests
