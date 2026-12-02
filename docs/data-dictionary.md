@@ -43,7 +43,7 @@ reasoning behind the design is in [data-model.md](data-model.md).
 Each table's `CHECK` constraints are listed with it below, and they are the per
 column expectations. A probability lies in the unit interval, a count is not
 negative, a window is one of four values, a resolved package has a repository,
-a forecast needs twelve months of history behind it.
+a forecast needs sixty days of history behind it.
 
 Three kinds of expectation cannot be a constraint.
 
@@ -114,10 +114,10 @@ Forecast adoption per package and horizon, computed offline. A row with insuffic
 | `run_id` | bigint | no |  |  |
 | `as_of` | date | no |  |  |
 | `horizon_months` | integer | no |  |  |
-| `point_downloads` | numeric(14,2) | yes |  |  |
+| `point_downloads` | numeric(14,2) | yes |  | Downloads in the thirty days ending at the horizon, which is the quantity the forecast is measured against. |
 | `lower_downloads` | numeric(14,2) | yes |  |  |
 | `upper_downloads` | numeric(14,2) | yes |  |  |
-| `history_days` | integer | no |  |  |
+| `history_days` | integer | no |  | Days of daily download history behind the forecast, bounded by the trailing window the registry publishes rather than by the age of the package. |
 | `insufficient_history` | boolean | no |  |  |
 
 **Keys and constraints**
@@ -127,8 +127,8 @@ Forecast adoption per package and horizon, computed offline. A row with insuffic
 - `adoption_forecast_point_downloads_check`: CHECK ((point_downloads >= (0)::numeric))
 - `adoption_forecast_upper_downloads_check`: CHECK ((upper_downloads >= (0)::numeric))
 - `forecast_absent_when_history_insufficient`: CHECK (((insufficient_history AND (point_downloads IS NULL) AND (lower_downloads IS NULL) AND (upper_downloads IS NULL)) OR ((NOT insufficient_history) AND (point_downloads IS NOT NULL))))
-- `forecast_history_rule`: CHECK ((insufficient_history = (history_days < 365)))
-- `forecast_horizon_in_range`: CHECK (((horizon_months >= 3) AND (horizon_months <= 12)))
+- `forecast_history_rule`: CHECK ((insufficient_history = (history_days < 60)))
+- `forecast_horizon_in_range`: CHECK (((horizon_months >= 1) AND (horizon_months <= 12)))
 - `forecast_interval_ordered`: CHECK (((lower_downloads IS NULL) OR (upper_downloads IS NULL) OR ((lower_downloads <= point_downloads) AND (point_downloads <= upper_downloads))))
 - `adoption_forecast_model_id_fkey`: FOREIGN KEY (model_id) REFERENCES dephealth.model(id)
 - `adoption_forecast_package_id_fkey`: FOREIGN KEY (package_id) REFERENCES dephealth.package(id) ON DELETE CASCADE

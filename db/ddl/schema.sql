@@ -731,8 +731,8 @@ CREATE TABLE dephealth.adoption_forecast (
     CONSTRAINT adoption_forecast_point_downloads_check CHECK ((point_downloads >= (0)::numeric)),
     CONSTRAINT adoption_forecast_upper_downloads_check CHECK ((upper_downloads >= (0)::numeric)),
     CONSTRAINT forecast_absent_when_history_insufficient CHECK (((insufficient_history AND (point_downloads IS NULL) AND (lower_downloads IS NULL) AND (upper_downloads IS NULL)) OR ((NOT insufficient_history) AND (point_downloads IS NOT NULL)))),
-    CONSTRAINT forecast_history_rule CHECK ((insufficient_history = (history_days < 365))),
-    CONSTRAINT forecast_horizon_in_range CHECK (((horizon_months >= 3) AND (horizon_months <= 12))),
+    CONSTRAINT forecast_history_rule CHECK ((insufficient_history = (history_days < 60))),
+    CONSTRAINT forecast_horizon_in_range CHECK (((horizon_months >= 1) AND (horizon_months <= 12))),
     CONSTRAINT forecast_interval_ordered CHECK (((lower_downloads IS NULL) OR (upper_downloads IS NULL) OR ((lower_downloads <= point_downloads) AND (point_downloads <= upper_downloads))))
 );
 
@@ -742,6 +742,20 @@ CREATE TABLE dephealth.adoption_forecast (
 --
 
 COMMENT ON TABLE dephealth.adoption_forecast IS 'Forecast adoption per package and horizon, computed offline. A row with insufficient_history set records that no forecast was produced, which differs from a forecast being absent.';
+
+
+--
+-- Name: COLUMN adoption_forecast.point_downloads; Type: COMMENT; Schema: dephealth; Owner: -
+--
+
+COMMENT ON COLUMN dephealth.adoption_forecast.point_downloads IS 'Downloads in the thirty days ending at the horizon, which is the quantity the forecast is measured against.';
+
+
+--
+-- Name: COLUMN adoption_forecast.history_days; Type: COMMENT; Schema: dephealth; Owner: -
+--
+
+COMMENT ON COLUMN dephealth.adoption_forecast.history_days IS 'Days of daily download history behind the forecast, bounded by the trailing window the registry publishes rather than by the age of the package.';
 
 
 --
