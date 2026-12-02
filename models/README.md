@@ -1,15 +1,23 @@
 # Models
 
-Fits the two models the service serves and writes their output to the tables
-that serve them. Nothing here runs inside a request: a score is read from a
-table, so response time does not depend on how long a fit takes.
+Fits the models the service serves and measures them against their baselines.
+Nothing here runs inside a request: a score is read from a table, so response
+time does not depend on how long a fit takes.
+
+[The model documentation](../docs/ml.md) covers the data, the design and the
+measured results. This file covers running it.
 
 ## What it reads and writes
 
-Features come from the analytical tier, the DuckDB database left behind by
-`analytics/run.sh`, where the trailing windows are already derived. Scores go
-to Postgres as the ingestion role, into `model`, `model_metric`,
-`adoption_forecast`, `maintenance_risk` and `risk_factor`.
+Everything is read from the analytical tier, the DuckDB database left behind
+by `analytics/run.sh`, where the aggregation is already done. One row per
+package crosses into Python.
+
+Writing is not implemented yet. The commands below fit and measure, and print
+what they measured; nothing is written to `model`, `model_metric`,
+`adoption_forecast`, `maintenance_risk` or `risk_factor`, so the scores the
+API serves come from the seed rather than from a run of this package.
+`MODELS_DATABASE_URL` is read and kept for that step and is otherwise unused.
 
 ## The adoption forecast
 
@@ -28,11 +36,37 @@ only horizon that can be measured: a backtest needs the horizon to fit inside
 the published window alongside the history the model reads, and 92 days holds
 62 days of history and 30 days of measurement.
 
+## The maintenance risk model
+
+Time until development ceases, which is right censored: a package still active
+when the window closes has not been observed to survive, only to have lasted
+this long, and calling it healthy would assert something the data does not
+hold. So the target is a time and an indicator rather than a label, and the
+fit is penalised Cox proportional hazards.
+
+Cessation is defined as a gap of thirty days with no development event, inside
+a follow up of ninety. That is shorter than the abandonment rule the serving
+schema applies, because the event history is a hundred and eighty days and the
+abandonment rule is a hundred and eighty days of silence, so no abandonment can
+be watched from beginning to end. [The model
+documentation](../docs/ml.md#the-two-definitions-of-stopping) sets out what
+follows from that.
+
+The baseline is the strongest single factor, days since the last event, for
+the same reason the forecast has one: a model that cannot beat the obvious
+guess has earned nothing.
+
+The panel needs the covariate window and the follow up together, a hundred and
+eighty days of `mart.fct_activity_daily`. The pipeline currently retains
+thirty, and the command refuses rather than mis-measuring when the series is
+too short.
+
 ## Commands
 
 ```
 uv sync                                        # the environment
 uv run dephealth-models forecast-backtest      # fit to the left of a date, measure to the right
+uv run dephealth-models risk-backtest          # the same, with the survival panel
 uv run pytest -q --cov=dephealth_models        # the tests
 ```
 
@@ -41,8 +75,11 @@ Configuration is environment only:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MODELS_FEATURE_DB` | `analytics/data/dephealth.duckdb` | the analytical database to read features from |
-| `MODELS_DATABASE_URL` | unset | the serving database to write scores to, as the ingestion role |
+| `MODELS_DATABASE_URL` | unset | the serving database, as the ingestion role. Read but not yet used |
 | `MODELS_LOG_FORMAT` | `json` | `json` where a collector reads the log, `text` to read it yourself |
+
+Both backtests take `--as-of` to move the observation date and `--seed` to
+change the split.
 
 The log goes to standard error and the measurements to standard output, so a
 run can be piped into a file and read as JSON.
