@@ -48,3 +48,12 @@ def test_the_backtest_prints_its_measurements(monkeypatch, capsys, analytical_da
 def test_an_unknown_command_is_refused():
     with pytest.raises(SystemExit):
         cli.main(["no-such-command"])
+
+
+def test_the_risk_backtest_prints_its_measurements(monkeypatch, capsys, activity_database_path):
+    monkeypatch.setenv("MODELS_FEATURE_DB", str(activity_database_path))
+
+    assert cli.main(["--log-format", "text", "risk-backtest"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["model"]["test"]["concordance_index"] > 0.5
+    assert printed["definition"]["cessation_gap_days"] == 30

@@ -24,9 +24,9 @@ from .metrics import mae, smape
 
 log = structlog.get_logger(__name__)
 
-MODEL_NAME = "global-gradient-boosting"
+MODEL_NAME = "global_gradient_boosting"
 MODEL_VERSION = "1.0.0"
-BASELINE_NAME = "seasonal-naive"
+BASELINE_NAME = "seasonal_naive"
 BASELINE_VERSION = "1.0.0"
 
 # A package with no downloads at all carries no forecast and no measurement:
