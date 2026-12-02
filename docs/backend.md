@@ -193,8 +193,29 @@ committed response fixtures and deploys it to GitHub Pages on every push to the
 default branch. That deployment is the client alone and carries no service
 behind it, which the application states on the screen.
 
-The service itself has no publicly reachable deployment yet. The gap is the
-environment rather than the artefacts: the image builds and runs from the
-repository as it stands, it needs only the variables in `.env.example`, and a
-managed PostgreSQL instance with `sslmode=verify-full` is what the certificate
-store in the runtime layer is there for.
+The service itself runs in production at `https://api.dephealth.nadzeya.me`,
+built from `api/Dockerfile` by the same image definition used locally and
+reachable without credentials. The browser application it answers is at
+`https://dephealth.nadzeya.me`, and the generated API reference is at
+`https://api.dephealth.nadzeya.me/docs/`.
+
+It connects to a managed PostgreSQL instance as `dephealth_app_login` over a
+private network, never as the administrator, and every value it needs is a
+service environment variable rather than a file in the repository.
+`/health/ready` answers 200 only once that connection is established, so it is
+the single check that covers the whole path. [The cloud
+documentation](cloud.md) describes the deployed resources, the network
+settings and the procedure to reproduce the environment from nothing.
+
+## Criterion Table
+
+| Declared in the criterion | Where it is implemented | How to verify |
+| --- | --- | --- |
+| A current server framework | axum over tokio and hyper, `api/src/http/` | `api/Cargo.toml`, and the router assembled in `api/src/http/mod.rs` |
+| A database, and a layer that maps to it | PostgreSQL, reached through `sqlx` rather than an object mapper | [Data Access](#data-access) argues the choice. Every query is checked against the live schema, so `cargo build` with `SQLX_OFFLINE=true` fails if one has drifted |
+| Layered architecture and SOLID | [Architecture](#architecture) and [Design Principles](#design-principles) | Each layer is a module bounded by what it may not reach, and the table there names the exclusion for each |
+| API description | OpenAPI, generated from the handlers by utoipa, never written by hand | `https://api.dephealth.nadzeya.me/docs/` for the reference, `/docs/openapi.yaml` for the document. A test fails when the committed specification is stale |
+| Centralised error handling | One mapping from a failure to a problem document, `api/src/error.rs` | Every refusal answers `application/problem+json`. `curl -s https://api.dephealth.nadzeya.me/api/v1/nothing` returns one |
+| Structured logging | `tracing` in JSON, one object per line, with a request identifier | Each response carries `x-request-id` and every line of that request carries the same value |
+| Deployed in production and reachable by external users | [Deployment](#deployment) | `https://dephealth.nadzeya.me` with no credentials, and `https://api.dephealth.nadzeya.me/health/ready` |
+| Unit tests of the business logic, at least 70% coverage | `api/src/` unit tests and `api/tests/` integration tests | `make api-coverage`, which gates at 80% of lines and currently reports more |
