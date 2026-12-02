@@ -48,6 +48,13 @@ COMMENT ON ROLE dephealth_ingest_login IS 'The scheduled ingestion job.';
 COMMENT ON ROLE dephealth_app_login IS 'The web application.';
 COMMENT ON ROLE dephealth_public_read_login IS 'The public read-only API.';
 
+-- Creating a role grants the creator ADMIN alone, and since version 16 that no
+-- longer carries SET. A superuser may switch role regardless, so a local
+-- cluster never notices, but on a managed server the administrator is not one
+-- and the privilege tests cannot switch role at all.
+GRANT dephealth_admin, dephealth_app, dephealth_ingest, dephealth_public_read
+   TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
+
 SELECT rolname,
        rolcanlogin,
        rolsuper,
