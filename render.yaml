@@ -65,9 +65,11 @@ services:
       # A report link is opened by the browser application, which owns the /r/
       # route, so this is the web address and not the API address
       - key: API_PUBLIC_BASE_URL
-        value: https://dephealth-web.onrender.com
+        value: https://dephealth.nadzeya.me
+      # Both origins, so the address Render assigns keeps working if anything
+      # ever goes wrong with the domain
       - key: API_CORS_ORIGINS
-        value: https://dephealth-web.onrender.com
+        value: https://dephealth.nadzeya.me,https://dephealth-web.onrender.com
 
       # Below the connection limit the schema grants dephealth_app_login, and
       # well below what a free database allows
@@ -86,7 +88,7 @@ services:
       # Read by Vite at build time and compiled into the bundle, so the site is
       # built for one API address. Everything a browser receives is public
       - key: VITE_API_BASE_URL
-        value: https://dephealth-api.onrender.com
+        value: https://api.dephealth.nadzeya.me
     routes:
       # A single page application owns its routing, so an address the server
       # does not recognise is the application's to resolve rather than a 404.
