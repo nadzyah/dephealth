@@ -17,6 +17,7 @@ env:
   SQLX_VERSION: 0.9.1
   LLVM_COV_VERSION: 0.9.2
   AUDIT_VERSION: 0.23.0
+  UV_VERSION: 0.12.19
 
 jobs:
   database:
@@ -218,3 +219,41 @@ jobs:
           name: playwright-report
           path: web/playwright-report
           retention-days: 7
+
+  models:
+    name: Model tier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Pinned to a complete tag rather than a major one, which this action
+      # stopped publishing after its eighth version
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: models/uv.lock
+
+      - name: Install the dependencies
+        run: uv sync --locked
+        working-directory: models
+
+      # The threshold is the quality gate, so a change that drops coverage below
+      # it fails here rather than being noticed later
+      - name: Run the tests and measure the coverage
+        shell: bash
+        run: make models-coverage | tee coverage.txt
+
+      # The figures are attached to the run, so a reader does not have to open
+      # the log to find them
+      - name: Publish the coverage figures
+        if: always()
+        shell: bash
+        run: |
+          test -f coverage.txt || exit 0
+          {
+            echo '### Model tier coverage'
+            echo '```'
+            sed -n '/^Name/,/^TOTAL/p' coverage.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
