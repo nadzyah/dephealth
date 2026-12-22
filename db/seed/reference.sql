@@ -65,7 +65,12 @@ INSERT INTO dephealth.metric_definition (code, label, unit, lower_is_better, kpi
      'Integrated Brier score',
      'score',
      true,
-     NULL)
+     NULL),
+    ('win_rate',
+     'Share of packages forecast closer than the baseline',
+     'share',
+     false,
+     'KPI3')
 ON CONFLICT (code) DO UPDATE
     SET label = excluded.label,
         unit = excluded.unit,
@@ -104,7 +109,23 @@ INSERT INTO dephealth.risk_factor_catalogue (code, label, description, higher_is
     ('package_age',
      'Age of the package',
      'Days since the first version was published. A young package has a higher rate of abandonment than an established one, independently of its current activity.',
-     true)
+     true),
+    ('event_count',
+     'Development events in the window',
+     'Public development events of every kind recorded in the trailing 90 days. It measures how much happened rather than who made it happen, so it separates a quiet repository from a busy one held up by a single account.',
+     false),
+    ('contributor_days',
+     'Contributor days',
+     'Daily counts of distinct contributors summed across the window. The activity series records how many accounts were active on each day rather than which ones, so the breadth of a window is carried by this sum and by the busiest single day rather than by a count of distinct people.',
+     false),
+    ('peak_contributors',
+     'Contributors on the busiest day',
+     'The largest number of distinct accounts active on any one day of the window. A package that has drawn several people together at least once is harder to leave without a maintainer than one that never has.',
+     false),
+    ('active_day_share',
+     'Share of days with activity',
+     'Days carrying at least one development event as a share of the window. It distinguishes steady maintenance from a single burst of work followed by silence, which the event count alone cannot.',
+     false)
 ON CONFLICT (code) DO UPDATE
     SET label = excluded.label,
         description = excluded.description,

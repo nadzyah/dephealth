@@ -537,6 +537,27 @@ COMMENT ON FUNCTION dephealth.previous_report_of(in_token_digest bytea) IS 'The 
 
 
 --
+-- Name: refresh_serving_view(); Type: FUNCTION; Schema: dephealth; Owner: -
+--
+
+CREATE FUNCTION dephealth.refresh_serving_view() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    REFRESH MATERIALIZED VIEW CONCURRENTLY dephealth.mv_package_current_assessment;
+END;
+$$;
+
+
+--
+-- Name: FUNCTION refresh_serving_view(); Type: COMMENT; Schema: dephealth; Owner: -
+--
+
+COMMENT ON FUNCTION dephealth.refresh_serving_view() IS 'Rebuilds the serving snapshot after a scoring pass. Runs with the owner privileges, since refreshing a materialised view requires ownership. The identifier is schema qualified and the search path is fixed.';
+
+
+--
 -- Name: reject_mutation(); Type: FUNCTION; Schema: dephealth; Owner: -
 --
 
@@ -1460,7 +1481,7 @@ CREATE TABLE dephealth.report_entry (
     CONSTRAINT report_entry_direct_matches_depth CHECK ((is_direct = (depth = 0))),
     CONSTRAINT report_entry_distinct_contributors_check CHECK ((distinct_contributors >= 0)),
     CONSTRAINT report_entry_forecast_coherent CHECK (((insufficient_history AND (forecast_point_downloads IS NULL)) OR (NOT insufficient_history))),
-    CONSTRAINT report_entry_forecast_horizon_months_check CHECK (((forecast_horizon_months >= 3) AND (forecast_horizon_months <= 12))),
+    CONSTRAINT report_entry_forecast_horizon_months_check CHECK (((forecast_horizon_months >= 1) AND (forecast_horizon_months <= 12))),
     CONSTRAINT report_entry_forecast_point_downloads_check CHECK ((forecast_point_downloads >= (0)::numeric)),
     CONSTRAINT report_entry_name_present CHECK ((length(btrim(package_name)) > 0)),
     CONSTRAINT report_entry_ordinal_check CHECK ((ordinal > 0)),
@@ -2948,6 +2969,14 @@ GRANT ALL ON FUNCTION dephealth.manifest_fingerprint(in_entries text[], in_salt 
 --
 
 GRANT ALL ON FUNCTION dephealth.previous_report_of(in_token_digest bytea) TO dephealth_app;
+
+
+--
+-- Name: FUNCTION refresh_serving_view(); Type: ACL; Schema: dephealth; Owner: -
+--
+
+REVOKE ALL ON FUNCTION dephealth.refresh_serving_view() FROM PUBLIC;
+GRANT ALL ON FUNCTION dephealth.refresh_serving_view() TO dephealth_ingest;
 
 
 --
