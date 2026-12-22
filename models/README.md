@@ -70,6 +70,10 @@ uv run dephealth-models risk-backtest          # the same, with the survival pan
 uv run pytest -q --cov=dephealth_models        # the tests
 ```
 
+From the repository root, `make models-test` and `make models-coverage` run the
+same tests, the second against the coverage gate that continuous integration
+enforces.
+
 Configuration is environment only:
 
 | Variable | Default | Description |

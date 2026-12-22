@@ -1,5 +1,7 @@
 # dephealth
 
+[![CI](https://github.com/nadzyah/dephealth/actions/workflows/ci.yml/badge.svg)](https://github.com/nadzyah/dephealth/actions/workflows/ci.yml)
+
 Forecasts how open-source libraries develop over time and how likely they are
 to be left without maintainers.
 

@@ -210,3 +210,14 @@ analytics-test: ## run the DuckDB pipeline over the committed fixture
 .PHONY: analytics-clean
 analytics-clean: ## delete the local analytical database and the raw files
 	rm -rf analytics/data
+
+# Model tier
+
+.PHONY: models-test
+models-test: ## run the model package's tests
+	cd models && uv run pytest -q
+
+.PHONY: models-coverage
+models-coverage: ## measure the model package's test coverage, needs uv
+	cd models && uv run pytest -q --cov=dephealth_models --cov-report=term-missing \
+		--cov-fail-under=90

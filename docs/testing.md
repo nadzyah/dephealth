@@ -125,7 +125,8 @@ make web-test             # the client unit tests
 make web-e2e              # the end to end suite, needs local browsers
 make web-e2e-container    # the same suite in the Playwright image
 
-cd models && uv run pytest    # the model package, which has no make target
+make models-test          # the model package
+make models-coverage      # the model package with the coverage gate
 ```
 
 `make web-e2e-container` exists because the suite needs a browser engine, which
@@ -134,7 +135,8 @@ on a machine that has never downloaded one.
 
 ## Continuous Integration
 
-Four jobs run on every pull request and on every push to the default branch.
+One job per tier runs on every pull request and on every push to the default
+branch.
 
 **Database tier.** Applies every migration, reverts them all and applies them
 again, loads the roles and the fixture, runs the integrity tests and the data
@@ -149,5 +151,10 @@ the dependencies against the RustSec advisory database.
 **Browser application.** Lints, checks formatting, type-checks, runs the unit
 tests, then installs Chromium and runs the end to end suite. A failed run
 uploads its Playwright report as an artefact.
+
+**Model tier.** Installs the locked environment with `uv`, runs the model
+package's tests and measures coverage against the gate. The coverage table is
+written to the run's summary, so the figures can be read without opening the
+log.
 
 **API specification.** Lints the generated OpenAPI document with Redocly.
