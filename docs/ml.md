@@ -238,6 +238,45 @@ The integrated Brier score is Graf's, weighted by a Kaplan-Meier estimate of
 the censoring distribution, which is what stops a model from being flattered
 by the packages it kept.
 
+## Score Attribution
+
+A risk score that cannot be taken apart is a number a reader has to trust. The
+detail view shows what each factor contributed to the score beside it, and the
+contributions are exact rather than estimated.
+
+A Cox model is linear in its covariates: the log partial hazard of a package
+is the sum of beta_i x_i over the covariates. For a linear model the Shapley
+value of covariate i has a closed form,
+
+```
+phi_i = beta_i * (x_i - E[x_i])
+```
+
+with the expectation taken over the packages the model was fitted on. There is
+nothing to sample and nothing to approximate, so the usual reasons to reach
+for SHAP or LIME do not arise: both estimate this quantity, and here it can be
+computed. The contributions sum to the log partial hazard of the package less
+the average one, which is what makes the decomposition add up to the score it
+explains rather than merely rank alongside it. The test suite asserts that
+identity rather than describing it.
+
+The reference is the training distribution rather than the packages being
+scored together, so a package's explanation does not change according to which
+other packages happened to be assessed in the same report.
+
+Each contribution is stored under a code from `risk_factor_catalogue`, which
+is reference data with a label and a description. A factor therefore has to be
+describable in words before it can be shown, and the foreign key makes that a
+condition of writing the score rather than a convention.
+
+Two catalogue entries disagree with the fitted coefficients about direction.
+`commit_share` is recorded as lowering risk, on the reasoning that a
+repository where only issues move is being answered rather than developed, and
+the fit gives it a positive coefficient. `release_gap` is recorded as raising
+risk and the fit gives it a small negative one. The catalogue states a prior
+and the coefficient states what the data showed, and where they disagree the
+data is reported. Reconciling the two is outstanding.
+
 ## Usage
 
 The package manages its own environment with `uv`.
@@ -251,12 +290,20 @@ uv sync
 | --- | --- |
 | `uv run dephealth-models forecast-backtest` | Fits the forecast to the left of a date and measures it to the right, against the baseline |
 | `uv run dephealth-models risk-backtest` | The same for the risk model, with the survival panel and both measures |
+| `uv run dephealth-models score` | Fits both models and writes what they produce to the serving database |
 | `uv run pytest -q --cov=dephealth_models` | The test suite, with coverage |
 
-Both commands take `--as-of` to move the observation date and `--seed` to
-change the split. Both print their measurements as JSON on standard output and
-log as JSON on standard error, so a run can be piped into a file and read
+The backtests take `--as-of` to move the observation date and `--seed` to
+change the split. Every command prints its result as JSON on standard output
+and logs as JSON on standard error, so a run can be piped into a file and read
 either way.
+
+`score` is the path from a fit to a served figure. It writes the models and
+their held out metrics, a forecast and a cessation probability per package,
+and the decomposition of each score, then rebuilds the serving snapshot. The
+whole pass is one transaction, because a report generated between two halves
+of a partial write would hold a forecast from one run beside a risk score from
+another, and a stored report is immutable.
 
 Configuration is environment only:
 
@@ -279,12 +326,6 @@ model can be fitted
 ## Limitations
 
 Stated here rather than discovered by a reader.
-
-**The models measure but do not serve.** Both commands fit and report. Neither
-writes scores into the serving tables, so the scores the API returns come from
-a seeded snapshot. The figures in that snapshot are the ones measured here, so
-nothing is claimed that was not computed, but the path from a fit to a served
-score is not automated.
 
 **The contributor count is approximate.** The daily activity fact stores how
 many distinct contributors were active on each day, not who they were, so the

@@ -15,7 +15,7 @@ import sys
 import duckdb
 import structlog
 
-from . import forecast, risk
+from . import forecast, risk, score
 from .config import Settings, configure_logging
 
 log = structlog.get_logger(__name__)
@@ -45,6 +45,15 @@ def command_risk_backtest(arguments: argparse.Namespace, settings: Settings) -> 
     return 0
 
 
+def command_score(arguments: argparse.Namespace, settings: Settings) -> int:
+    if not settings.database_url:
+        raise ValueError("MODELS_DATABASE_URL is unset, so there is nowhere to write the scores")
+    with open_features(settings) as connection:
+        written = score.publish(connection, settings.database_url, seed=arguments.seed)
+    print(json.dumps(written, indent=2))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="dephealth-models", description=__doc__)
     root.add_argument("--log-format", choices=("json", "text"), default=None)
@@ -67,6 +76,13 @@ def parser() -> argparse.ArgumentParser:
     )
     risk_backtest.add_argument("--seed", type=int, default=20261125)
     risk_backtest.set_defaults(handler=command_risk_backtest)
+
+    scoring = commands.add_parser(
+        "score",
+        help="fit both models and write what they produce to the serving database",
+    )
+    scoring.add_argument("--seed", type=int, default=20261125)
+    scoring.set_defaults(handler=command_score)
 
     return root
 

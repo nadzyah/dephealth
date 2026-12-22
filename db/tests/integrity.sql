@@ -372,4 +372,53 @@ $$;
 
 ROLLBACK;
 
+-- 18. A report entry may carry a one month forecast horizon. 0011 lowered the
+--     horizon on adoption_forecast because the registry publishes 92 days and
+--     a longer one cannot be measured, and report_entry kept a three month
+--     floor, so the first real forecast would have been refused by the report
+--     that quoted it. The whole block is rolled back.
+BEGIN;
+
+-- the view serves the longest horizon a package has, so every other one goes
+DELETE FROM dephealth.adoption_forecast
+ WHERE package_id = (SELECT id FROM dephealth.package WHERE name = 'serde')
+   AND horizon_months > 3;
+
+UPDATE dephealth.adoption_forecast
+   SET horizon_months = 1
+ WHERE package_id = (SELECT id FROM dephealth.package WHERE name = 'serde')
+   AND model_id = (SELECT id FROM dephealth.model
+                    WHERE kind = 'adoption_forecast' AND is_current)
+   AND horizon_months = 3;
+
+REFRESH MATERIALIZED VIEW dephealth.mv_package_current_assessment;
+
+SELECT dephealth.create_report(
+    'integrity0000000000000000000000000000000000000000000000000018',
+    'integrity-test-salt',
+    '[{"name":"serde","version":"1.0.228","depth":0}]'::jsonb
+) AS created \gset
+
+DO $$
+DECLARE
+    horizon integer;
+BEGIN
+    SELECT e.forecast_horizon_months INTO horizon
+      FROM dephealth.v_report_entry e
+      JOIN dephealth.v_report r ON r.id = e.report_id
+     WHERE r.token_digest = dephealth.report_token_digest(
+               'integrity0000000000000000000000000000000000000000000000000018')
+       AND e.package_name = 'serde';
+
+    IF horizon IS DISTINCT FROM 1 THEN
+        RAISE EXCEPTION 'a one month horizon did not reach the report, it was %', horizon
+            USING ERRCODE = 'assert_failure';
+    END IF;
+
+    RAISE NOTICE 'pass: a report entry may carry a one month forecast horizon';
+END;
+$$;
+
+ROLLBACK;
+
 \echo 'all integrity tests passed'

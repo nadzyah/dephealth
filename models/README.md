@@ -13,11 +13,19 @@ Everything is read from the analytical tier, the DuckDB database left behind
 by `analytics/run.sh`, where the aggregation is already done. One row per
 package crosses into Python.
 
-Writing is not implemented yet. The commands below fit and measure, and print
-what they measured; nothing is written to `model`, `model_metric`,
-`adoption_forecast`, `maintenance_risk` or `risk_factor`, so the scores the
-API serves come from the seed rather than from a run of this package.
-`MODELS_DATABASE_URL` is read and kept for that step and is otherwise unused.
+`score` writes what the models produce to the serving database named by
+`MODELS_DATABASE_URL`: the models themselves and their held out metrics to
+`model` and `model_metric`, a forecast per package to `adoption_forecast`, a
+cessation probability to `maintenance_risk` and the decomposition of each one
+to `risk_factor`, followed by a rebuild of the serving snapshot.
+
+The whole pass is one transaction. A partial write would leave the service
+quoting a forecast from one run beside a risk score from another, and a report
+generated in between would hold the pair for good, since a stored report is
+immutable.
+
+The backtest commands write nothing. They fit, measure and print, which is how
+a change to a model is judged before it reaches anything that serves.
 
 ## The adoption forecast
 
@@ -67,6 +75,7 @@ too short.
 uv sync                                        # the environment
 uv run dephealth-models forecast-backtest      # fit to the left of a date, measure to the right
 uv run dephealth-models risk-backtest          # the same, with the survival panel
+uv run dephealth-models score                  # fit both and write what they produce
 uv run pytest -q --cov=dephealth_models        # the tests
 ```
 
@@ -79,7 +88,7 @@ Configuration is environment only:
 | Variable | Default | Description |
 | --- | --- | --- |
 | `MODELS_FEATURE_DB` | `analytics/data/dephealth.duckdb` | the analytical database to read features from |
-| `MODELS_DATABASE_URL` | unset | the serving database, as the ingestion role. Read but not yet used |
+| `MODELS_DATABASE_URL` | unset | the serving database, as the ingestion role. Required by `score` and unused by the backtests |
 | `MODELS_LOG_FORMAT` | `json` | `json` where a collector reads the log, `text` to read it yourself |
 
 Both backtests take `--as-of` to move the observation date and `--seed` to

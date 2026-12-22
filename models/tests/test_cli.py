@@ -57,3 +57,15 @@ def test_the_risk_backtest_prints_its_measurements(monkeypatch, capsys, activity
     printed = json.loads(capsys.readouterr().out)
     assert printed["model"]["test"]["concordance_index"] > 0.5
     assert printed["definition"]["cessation_gap_days"] == 30
+
+
+def test_scoring_without_a_destination_is_refused(monkeypatch, tmp_path):
+    """The database is optional while fitting and required to write, so the
+    absence is reported rather than discovered part way through a pass."""
+
+    features = tmp_path / "features.duckdb"
+    features.touch()
+    monkeypatch.setenv("MODELS_FEATURE_DB", str(features))
+    monkeypatch.delenv("MODELS_DATABASE_URL", raising=False)
+
+    assert cli.main(["score"]) == 1

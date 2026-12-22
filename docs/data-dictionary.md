@@ -493,7 +493,7 @@ One line of a stored report, holding the figures as they stood when it was gener
 - `report_entry_direct_matches_depth`: CHECK ((is_direct = (depth = 0)))
 - `report_entry_distinct_contributors_check`: CHECK ((distinct_contributors >= 0))
 - `report_entry_forecast_coherent`: CHECK (((insufficient_history AND (forecast_point_downloads IS NULL)) OR (NOT insufficient_history)))
-- `report_entry_forecast_horizon_months_check`: CHECK (((forecast_horizon_months >= 3) AND (forecast_horizon_months <= 12)))
+- `report_entry_forecast_horizon_months_check`: CHECK (((forecast_horizon_months >= 1) AND (forecast_horizon_months <= 12)))
 - `report_entry_forecast_point_downloads_check`: CHECK ((forecast_point_downloads >= (0)::numeric))
 - `report_entry_name_present`: CHECK ((length(btrim(package_name)) > 0))
 - `report_entry_ordinal_check`: CHECK ((ordinal > 0))
@@ -908,6 +908,7 @@ The lines of a stored report. The disclosure threshold applies here too, so a re
 | `k_anonymity_threshold()` | function | integer | Smallest contributor count publishable through a read-only view. A migration rather than a setting, so the value in force on any date is in the schema history. |
 | `manifest_fingerprint(in_entries text[], in_salt text)` | function | bytea | Salted digest of the sorted name@version set of a manifest. Recognises a resubmission without retaining the manifest. The salt is held by the application, not the database. |
 | `previous_report_of(in_token_digest bytea)` | function | bytea | The digest of the report before this one for the same manifest, or nothing if this is the first. Invoker rights, since both rows are readable by whoever may read the report. |
+| `refresh_serving_view()` | function | void | Rebuilds the serving snapshot after a scoring pass. Runs with the owner privileges, since refreshing a materialised view requires ownership. The identifier is schema qualified and the search path is fixed. |
 | `reject_mutation()` | function | trigger |  |
 | `report_token_digest(in_token text)` | function | bytea | SHA-256 of a report link token. A fast digest is correct here and a password digest would not be, since the token is random. |
 | `start_ingestion_run(in_source dephealth.data_source)` | function | bigint | Opens a run and returns its id. Every row a run writes carries that id, so a bad run can be found and removed afterwards. |
