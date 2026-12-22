@@ -221,3 +221,15 @@ models-test: ## run the model package's tests
 models-coverage: ## measure the model package's test coverage, needs uv
 	cd models && uv run pytest -q --cov=dephealth_models --cov-report=term-missing \
 		--cov-fail-under=90
+
+.PHONY: models-score
+models-score: ## fit the models and write their output, replacing the seeded figures
+	@test -n "$(INGEST_PASSWORD)" || { echo "set INGEST_PASSWORD in .env"; exit 1; }
+	@cd models && MODELS_FEATURE_DB=$${MODELS_FEATURE_DB:-../analytics/data/combined.duckdb} \
+	  MODELS_DATABASE_URL="postgresql://dephealth_ingest_login:$(INGEST_PASSWORD)@127.0.0.1:$(POSTGRES_PORT)/$(POSTGRES_DB)" \
+	  uv run dephealth-models score
+
+.PHONY: models-anomaly
+models-anomaly: ## measure the anomaly detector against planted disturbances
+	@cd models && MODELS_FEATURE_DB=$${MODELS_FEATURE_DB:-../analytics/data/combined.duckdb} \
+	  uv run dephealth-models anomaly-backtest

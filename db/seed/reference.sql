@@ -70,7 +70,12 @@ INSERT INTO dephealth.metric_definition (code, label, unit, lower_is_better, kpi
      'Share of packages forecast closer than the baseline',
      'share',
      false,
-     'KPI3')
+     'KPI3'),
+    ('detection_recall',
+     'Share of planted disturbances recovered',
+     'share',
+     false,
+     NULL)
 ON CONFLICT (code) DO UPDATE
     SET label = excluded.label,
         unit = excluded.unit,

@@ -288,11 +288,14 @@ def test_claiming_current_releases_the_model_that_held_it():
     order = [statement for statement, _ in cursor.statements]
     assert "is_current = false" in order[0]
     assert order.index(next(s for s in order if "INSERT INTO dephealth.model " in s)) == 1
-    assert cursor.issued("DELETE FROM dephealth.model_metric")
+    assert not cursor.issued("DELETE FROM dephealth.model_metric")
     assert cursor.issued("INSERT INTO dephealth.model_metric")
 
 
-def test_a_metric_is_replaced_rather_than_accumulated():
+def test_a_metric_is_written_over_rather_than_cleared_first():
+    """The ingestion role is granted no DELETE anywhere, so a figure is
+    corrected by loading the right one over it."""
+
     cursor = FakeCursor()
     model = score.ModelRow(
         kind="adoption_forecast",
@@ -308,10 +311,10 @@ def test_a_metric_is_replaced_rather_than_accumulated():
 
     score.upsert_model(cursor, model)
 
-    deletes = cursor.issued("DELETE FROM dephealth.model_metric")
     inserts = cursor.issued("INSERT INTO dephealth.model_metric")
-    assert len(deletes) == 1
+    assert not cursor.issued("DELETE")
     assert len(inserts) == 2
+    assert all("ON CONFLICT (model_id, metric) DO UPDATE" in statement for statement in inserts)
     assert not cursor.issued("is_current = false")
 
 

@@ -238,6 +238,66 @@ The integrated Brier score is Graf's, weighted by a Kaplan-Meier estimate of
 the censoring distribution, which is what stops a model from being flattered
 by the packages it kept.
 
+## The Download Anomaly Detector
+
+A third model was built, measured, and is not served. What follows is what it
+scored, because a model that did not earn its place is still evidence about
+the problem.
+
+**The question has no labels.** A release, an outage, a mirror and a scraper
+all appear in a download series as a jump, and neither public source records
+which occurred. So the detector is measured against disturbances planted on
+purpose: a sample of real series is copied into a temporary table, each
+package gets one spike of a known size on a known day, and both detectors are
+asked to find them. That measures sensitivity to a disturbance of a given
+magnitude, which is a weaker claim than accuracy against real incidents and
+is the strongest claim the data supports.
+
+**The model** subtracts the same weekday a week earlier before judging
+anything, because a package pulled by continuous integration is quiet at the
+weekend and a threshold on the level alone reports every Saturday. The spread
+it judges against is a median absolute deviation rather than a standard
+deviation, since the spikes being looked for would inflate a standard
+deviation enough to hide themselves.
+
+**The baseline** is the obvious thing: how far the day sits from the package's
+own mean, in standard deviations, with no seasonality and no robustness.
+
+Comparing two detectors at one threshold compares their thresholds as much as
+their judgement, so each is tuned to the same false positive rate on the days
+nothing was planted on, and what is compared is how much of the planted set
+each recovers there. Measured at a 1 per cent false positive rate over 400
+packages and 21,528 package-days, observed at 2026-11-25:
+
+| Disturbance | Model recall | Baseline recall |
+| --- | --- | --- |
+| 2x | 0.035 | 0.125 |
+| 4x | 0.128 | 0.417 |
+| 10x | 0.472 | 0.675 |
+| 25x | 0.672 | 0.810 |
+
+**The baseline wins at every magnitude, so no anomaly model is marked
+current.** The reason is visible in the construction rather than the
+arithmetic. Differencing against the previous week doubles the variance of
+what is left, and a planted single-day spike has no seasonal structure for
+that differencing to exploit, so the model pays the noise and collects none of
+the benefit. The seasonal treatment is aimed at a disturbance the planted set
+does not contain, a change in the shape of the week rather than in the height
+of one day, and it is not measured here because nothing in the sources says
+when such a change is real.
+
+One measurement artefact had to be removed before any of this was readable.
+Subtracting the previous week makes one disturbance appear twice, at the day
+itself and a season later when the lag reaches back to it. Counting the echo
+as a false alarm inflated the very tail the threshold is read from, in
+proportion to the planted size, so a larger spike made the detector look
+worse. The echo is the same planted event seen from the other side and is
+excluded from both sides of the comparison.
+
+What this does not establish is that the simple rule is good, only that it is
+better than the one built to beat it. Neither is wired to a serving table, so
+no anomaly reaches the API.
+
 ## Score Attribution
 
 A risk score that cannot be taken apart is a number a reader has to trust. The
@@ -290,7 +350,8 @@ uv sync
 | --- | --- |
 | `uv run dephealth-models forecast-backtest` | Fits the forecast to the left of a date and measures it to the right, against the baseline |
 | `uv run dephealth-models risk-backtest` | The same for the risk model, with the survival panel and both measures |
-| `uv run dephealth-models score` | Fits both models and writes what they produce to the serving database |
+| `uv run dephealth-models anomaly-backtest` | Plants disturbances of a known size and measures what each detector recovers |
+| `uv run dephealth-models score` | Fits the forecast and the risk model and writes what they produce to the serving database |
 | `uv run pytest -q --cov=dephealth_models` | The test suite, with coverage |
 
 The backtests take `--as-of` to move the observation date and `--seed` to
@@ -343,8 +404,11 @@ The database used for the figures above was built by aggregating the event
 stream over the full 180 days. Retaining the activity fact across runs, as the
 download series already is, is the outstanding change.
 
-**The download anomaly model is declared and not implemented.** It has a row
-in the model table and nothing behind it.
+**No anomaly reaches the API.** The detector and its baseline are implemented
+and measured, and neither is wired to a serving table, because the proposed
+model did not beat the baseline and serving the loser would be indefensible.
+[The Download Anomaly Detector](#the-download-anomaly-detector) reports what
+was measured and why.
 
 **The analytical tier is not deployed.** The DuckDB databases the models read
 live on a workstation, and the deployment carries only the serving Postgres.
