@@ -225,9 +225,17 @@ VALUES
      now() - interval '2 days', current_date - 180, current_date - 90,
      '{"penaliser": "l2", "alpha": 0.1, "history_days": 90,
        "horizon_days": 90, "cessation_gap_days": 30}'),
-    ('download_anomaly', 'stl_residual', '1', false, true,
-     now() - interval '2 days', current_date - 1095, current_date - 180,
-     '{"period_days": 7, "threshold_sigma": 3.0}');
+    -- Neither is current. The proposed model did not beat its baseline, and
+    -- no anomaly reaches the API, so nothing of this kind serves. Both rows
+    -- are here because a measurement that was taken is evidence whichever way
+    -- it came out
+    ('download_anomaly', 'global_zscore', '1', true, false,
+     now() - interval '2 days', current_date - 62, current_date,
+     '{"window_days": 62, "scale": "standard deviation"}'),
+    ('download_anomaly', 'seasonal_residual_mad', '1', false, false,
+     now() - interval '2 days', current_date - 62, current_date,
+     '{"season_days": 7, "window_days": 62, "threshold_sigma": 4.0,
+       "scale": "median absolute deviation"}');
 
 INSERT INTO dephealth.model_metric (model_id, metric, value, evaluated_on_packages)
 SELECT m.id, s.metric, s.value, s.packages
@@ -236,6 +244,8 @@ SELECT m.id, s.metric, s.value, s.packages
     ('seasonal_naive',           'mae',               300995.87, 6611),
     ('global_gradient_boosting', 'smape',                  24.82, 6611),
     ('global_gradient_boosting', 'mae',               230359.63, 6611),
+    ('global_zscore',            'detection_recall',       0.4175, 400),
+    ('seasonal_residual_mad',    'detection_recall',       0.1275, 400),
     ('days_since_last_event',    'concordance_index',      0.7431, 20926),
     ('cox_proportional_hazards', 'concordance_index',      0.7917, 20926),
     ('cox_proportional_hazards', 'integrated_brier_score', 0.1527, 20926)

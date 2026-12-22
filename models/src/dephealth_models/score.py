@@ -336,15 +336,21 @@ def upsert_model(cursor, model: ModelRow) -> int:
     )
     model_id = int(cursor.fetchone()[0])
 
-    # the metrics are replaced rather than merged, so a metric dropped from a
-    # run does not linger beside the ones that replaced it
-    cursor.execute("DELETE FROM dephealth.model_metric WHERE model_id = %s", (model_id,))
+    # Loaded over rather than cleared first: the ingestion role is granted no
+    # DELETE anywhere, because a bad run is corrected by writing the right
+    # figures over the wrong ones. A metric this run did not produce therefore
+    # keeps its previous value and its previous date, which evaluated_at
+    # records
     for metric, (value, packages) in model.metrics.items():
         cursor.execute(
             """
             INSERT INTO dephealth.model_metric
-                (model_id, metric, value, evaluated_on_packages)
-            VALUES (%s, %s, %s, %s)
+                (model_id, metric, value, evaluated_on_packages, evaluated_at)
+            VALUES (%s, %s, %s, %s, now())
+            ON CONFLICT (model_id, metric) DO UPDATE
+                SET value                 = excluded.value,
+                    evaluated_on_packages = excluded.evaluated_on_packages,
+                    evaluated_at          = excluded.evaluated_at
             """,
             (model_id, metric, float(value), int(packages)),
         )

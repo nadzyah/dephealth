@@ -69,3 +69,23 @@ def test_scoring_without_a_destination_is_refused(monkeypatch, tmp_path):
     monkeypatch.delenv("MODELS_DATABASE_URL", raising=False)
 
     assert cli.main(["score"]) == 1
+
+
+def test_the_anomaly_backtest_runs_and_reports(monkeypatch, capsys, analytical_database_path):
+    """The measurement plants anomalies in a copy, so this command opens the
+    analytical database for writing where the others do not."""
+
+    monkeypatch.setenv("MODELS_FEATURE_DB", str(analytical_database_path))
+
+    assert cli.main(["anomaly-backtest", "--packages", "40", "--multiplier", "8"]) == 0
+
+    reported = json.loads(capsys.readouterr().out)
+    assert reported["packages"]["planted"] > 0
+    assert "detection_recall" in reported["model"]
+    assert "detection_recall" in reported["baseline"]
+
+
+def test_a_missing_analytical_database_is_reported_rather_than_opened(monkeypatch, tmp_path):
+    monkeypatch.setenv("MODELS_FEATURE_DB", str(tmp_path / "absent.duckdb"))
+
+    assert cli.main(["anomaly-backtest"]) == 1

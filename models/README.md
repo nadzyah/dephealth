@@ -27,6 +27,13 @@ immutable.
 The backtest commands write nothing. They fit, measure and print, which is how
 a change to a model is judged before it reaches anything that serves.
 
+`score` expects a serving database whose packages came from an ingestion run
+over the same sources the analytical tier was built from. Pointed at the
+demonstration seed it does the wrong thing quietly: the packages the two have
+in common take real figures, the invented ones keep no row under the new
+current model, and the fixtures the API tests rely on stop agreeing with
+themselves. `make db-reset` puts the seed back.
+
 ## The adoption forecast
 
 One model over every package rather than one per package, because the registry
@@ -75,6 +82,7 @@ too short.
 uv sync                                        # the environment
 uv run dephealth-models forecast-backtest      # fit to the left of a date, measure to the right
 uv run dephealth-models risk-backtest          # the same, with the survival panel
+uv run dephealth-models anomaly-backtest       # plant known anomalies and measure both detectors
 uv run dephealth-models score                  # fit both and write what they produce
 uv run pytest -q --cov=dephealth_models        # the tests
 ```

@@ -15,7 +15,7 @@ import sys
 import duckdb
 import structlog
 
-from . import forecast, risk, score
+from . import anomaly, forecast, risk, score
 from .config import Settings, configure_logging
 
 log = structlog.get_logger(__name__)
@@ -41,6 +41,27 @@ def command_risk_backtest(arguments: argparse.Namespace, settings: Settings) -> 
     as_of = dt.date.fromisoformat(arguments.as_of) if arguments.as_of else None
     with open_features(settings) as connection:
         results = risk.backtest(connection, as_of=as_of, seed=arguments.seed)
+    print(json.dumps(results, indent=2))
+    return 0
+
+
+def command_anomaly_backtest(arguments: argparse.Namespace, settings: Settings) -> int:
+    as_of = dt.date.fromisoformat(arguments.as_of) if arguments.as_of else None
+    # writable, because the measurement copies a sample of the series into a
+    # temporary table to plant known anomalies in. Nothing the pipeline wrote
+    # is modified
+    if not settings.feature_db.exists():
+        raise FileNotFoundError(
+            f"no analytical database at {settings.feature_db}, run the pipeline first"
+        )
+    with duckdb.connect(str(settings.feature_db)) as connection:
+        results = anomaly.backtest(
+            connection,
+            as_of=as_of,
+            seed=arguments.seed,
+            multiplier=arguments.multiplier,
+            packages=arguments.packages,
+        )
     print(json.dumps(results, indent=2))
     return 0
 
@@ -76,6 +97,18 @@ def parser() -> argparse.ArgumentParser:
     )
     risk_backtest.add_argument("--seed", type=int, default=20261125)
     risk_backtest.set_defaults(handler=command_risk_backtest)
+
+    anomaly_backtest = commands.add_parser(
+        "anomaly-backtest",
+        help="plant anomalies of a known size and measure what each detector recovers",
+    )
+    anomaly_backtest.add_argument("--as-of", default=None, help="default: the last published day")
+    anomaly_backtest.add_argument("--seed", type=int, default=20261125)
+    anomaly_backtest.add_argument(
+        "--multiplier", type=float, default=4.0, help="how large a disturbance to plant"
+    )
+    anomaly_backtest.add_argument("--packages", type=int, default=400)
+    anomaly_backtest.set_defaults(handler=command_anomaly_backtest)
 
     scoring = commands.add_parser(
         "score",
