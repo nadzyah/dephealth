@@ -1,81 +1,18 @@
-# The deployment, as one file. Render calls this a Blueprint and reads it from
-# the default branch, so the deployed resources cannot drift from the
-# repository.
+# The browser application's deployment, as one file. Render calls this a
+# Blueprint and reads it from the default branch, so the deployed resource
+# cannot drift from the repository.
 #
 #   https://render.com/docs/blueprint-spec
 #
-# Nothing secret is here. A value the service needs but must not be committed
-# is declared with sync: false, which makes Render ask for it in the dashboard
-# once, or with generateValue: true, which makes Render invent it and keep it.
+# The database and the API are no longer here. A free Render database is
+# removed thirty days after it is created, so the serving tier moved to a
+# rented server, where the database is reachable over a private network alone
+# and never from the internet. compose.yaml describes what runs there.
 #
-# Every resource is on a free plan, so there is nothing to stop paying for.
-
-databases:
-  - name: dephealth-db
-    databaseName: dephealth
-    # The administrator. Migrations, the login roles and the seed run as this
-    # one from a workstation. The service never connects as it
-    user: dephealth_owner
-    plan: free
-    region: frankfurt
-    postgresMajorVersion: "18"
-    # Closed to the internet. Everything that serves traffic reaches the
-    # database over the private network instead, which this list does not
-    # govern. The address below is reserved for documentation and routes
-    # nowhere, so it admits nothing. A workstation that has to run migrations
-    # is added under Access Control in the dashboard and removed afterwards
-    ipAllowList:
-      - source: 192.0.2.1/32
-        description: placeholder, no external access
+# What is left is a static site. It is free for as long as it is wanted and
+# holds nothing secret, because everything a browser receives is public.
 
 services:
-  - type: web
-    name: dephealth-api
-    runtime: docker
-    plan: free
-    region: frankfurt
-    domains:
-      - api.dephealth.nadzeya.me
-    # The build context is the repository root, because the image embeds the
-    # migrations and the reference page from outside the crate directory
-    dockerfilePath: ./api/Dockerfile
-    dockerContext: .
-    healthCheckPath: /health/ready
-    envVars:
-      # Both, because the image binds this address and Render looks for a
-      # listener on PORT
-      - key: API_BIND
-        value: 0.0.0.0:8080
-      - key: PORT
-        value: 8080
-
-      # The private connection string of dephealth_app_login, pasted once in
-      # the dashboard. The administrator connection string belongs nowhere near
-      # the service
-      - key: API_DATABASE_URL
-        sync: false
-
-      # Invented by Render and kept. The salt must never change after a report
-      # exists, or an existing fingerprint stops matching
-      - key: MANIFEST_SALT
-        generateValue: true
-      - key: API_ADMIN_TOKEN
-        generateValue: true
-
-      # A report link is opened by the browser application, which owns the /r/
-      # route, so this is the web address and not the API address
-      - key: API_PUBLIC_BASE_URL
-        value: https://dephealth.nadzeya.me
-      # Both origins, so the address Render assigns keeps working if anything
-      # ever goes wrong with the domain
-      - key: API_CORS_ORIGINS
-        value: https://dephealth.nadzeya.me,https://dephealth-web.onrender.com
-
-      # Below the connection limit the schema grants dephealth_app_login, and
-      # well below what a free database allows
-      - key: API_POOL_SIZE
-        value: 5
-
   - type: web
     name: dephealth-web
     runtime: static
