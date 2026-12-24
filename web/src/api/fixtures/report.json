@@ -1,10 +1,10 @@
 {
     "link": "/r/demo",
-    "assessed_on": "2026-11-25",
-    "created_at": "2026-11-25T12:41:26.425456Z",
+    "assessed_on": "2026-12-24",
+    "created_at": "2026-12-24T11:12:55.283824Z",
     "data_as_of": {
-        "registry": "2026-11-24",
-        "events": "2026-11-24"
+        "registry": "2026-12-22",
+        "events": "2026-12-22"
     },
     "method": {
         "abandonment_window_days": 180,

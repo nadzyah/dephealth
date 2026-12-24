@@ -1,6 +1,6 @@
 {
-    "assessed_on": "2026-11-25",
-    "previous_assessed_on": "2026-11-25",
+    "assessed_on": "2026-12-24",
+    "previous_assessed_on": "2026-12-24",
     "packages": [
         {
             "package_name": "addr2line",
