@@ -522,9 +522,28 @@ async fn a_name_is_matched_without_regard_to_case() {
 async fn a_download_series_is_bounded_by_the_requested_range() {
     let app = service().await;
 
+    // The seeded series ends on the day it was loaded and runs back over the
+    // window the registry publishes, so the range is taken from the series
+    // itself. A month fixed in advance passes or fails by the calendar
+    let (status, body, _) = send(&app, get("/api/v1/packages/serde/downloads")).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let whole: Vec<String> = body
+        .as_array()
+        .expect("a series")
+        .iter()
+        .map(|point| point["day"].as_str().expect("a day").to_owned())
+        .collect();
+    assert!(whole.len() > 2, "the fixture carries a series: {whole:?}");
+
+    let from = &whole[1];
+    let to = &whole[whole.len() - 2];
+
     let (status, body, _) = send(
         &app,
-        get("/api/v1/packages/serde/downloads?from=2026-01-01&to=2026-01-31"),
+        get(&format!(
+            "/api/v1/packages/serde/downloads?from={from}&to={to}"
+        )),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -536,14 +555,20 @@ async fn a_download_series_is_bounded_by_the_requested_range() {
         .map(|point| point["day"].as_str().expect("a day"))
         .collect();
 
-    assert!(!days.is_empty(), "the fixture covers that month");
+    assert!(!days.is_empty(), "the requested range holds points");
+    assert!(
+        days.len() < whole.len(),
+        "the range excluded the days outside it: {} of {}",
+        days.len(),
+        whole.len()
+    );
     assert!(
         days.windows(2).all(|pair| pair[0] < pair[1]),
         "the series is ascending: {days:?}"
     );
     assert!(
         days.iter()
-            .all(|day| *day >= "2026-01-01" && *day <= "2026-01-31"),
+            .all(|day| *day >= from.as_str() && *day <= to.as_str()),
         "every point lies inside the requested range: {days:?}"
     );
 
