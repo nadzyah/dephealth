@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { ReportEntry } from "../../api/types";
+import { forecastPeriod, insufficientHistory } from "../../lib/forecast";
 import { RiskBadge } from "../ui/Badge";
 import { SearchField } from "../ui/SearchField";
 import { SortAscendingIcon, SortDescendingIcon } from "../ui/icons";
@@ -222,9 +223,9 @@ export function TreeTable({ entries, token }: TreeTableProps) {
                                     {entry.resolved ? (
                                         <span className="muted small">
                                             {entry.forecast?.insufficient_history
-                                                ? "Under twelve months of history, so no forecast"
+                                                ? `No forecast, ${insufficientHistory}`
                                                 : entry.forecast?.point_downloads
-                                                  ? `Forecast ${Intl.NumberFormat("en", { notation: "compact" }).format(entry.forecast.point_downloads)} downloads at ${entry.forecast.horizon_months} months`
+                                                  ? `Forecast ${Intl.NumberFormat("en", { notation: "compact" }).format(entry.forecast.point_downloads)} downloads ${forecastPeriod(entry.forecast.horizon_months)}`
                                                   : "Scored"}
                                         </span>
                                     ) : (
