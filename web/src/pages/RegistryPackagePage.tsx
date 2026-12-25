@@ -13,6 +13,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useAsync } from "../hooks/useAsync";
 import { DownloadChart } from "../components/charts/DownloadChart";
+import { forecastPeriod, insufficientHistory } from "../lib/forecast";
 import { formatProbability } from "../lib/risk";
 import { RiskBadge } from "../components/ui/Badge";
 import { Card, Stat, StatRow } from "../components/ui/Card";
@@ -102,8 +103,8 @@ export default function RegistryPackagePage() {
                             }
                             hint={
                                 data.forecast?.insufficient_history
-                                    ? "under twelve months of history"
-                                    : `downloads at ${data.forecast?.horizon_months} months`
+                                    ? insufficientHistory
+                                    : `downloads ${forecastPeriod(data.forecast?.horizon_months)}`
                             }
                         />
                         {data.is_abandoned !== null && (

@@ -14,6 +14,7 @@ import { api } from "../api/client";
 import { useAsync } from "../hooks/useAsync";
 import { DownloadChart } from "../components/charts/DownloadChart";
 import { FactorBars } from "../components/charts/FactorBars";
+import { forecastPeriod, insufficientHistory } from "../lib/forecast";
 import { formatProbability } from "../lib/risk";
 import { Badge, RiskBadge } from "../components/ui/Badge";
 import { Card, Stat, StatRow } from "../components/ui/Card";
@@ -102,8 +103,8 @@ export default function PackagePage() {
                             }
                             hint={
                                 entry.forecast?.insufficient_history
-                                    ? "under twelve months of history"
-                                    : `downloads at ${entry.forecast?.horizon_months} months`
+                                    ? insufficientHistory
+                                    : `downloads ${forecastPeriod(entry.forecast?.horizon_months)}`
                             }
                         />
                         {live?.is_abandoned !== null && live?.is_abandoned !== undefined && (
