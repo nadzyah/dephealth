@@ -67,10 +67,9 @@ write("meta.json", await get("/api/v1/meta"));
 write("packages.json", await get("/api/v1/packages?limit=200"));
 
 /**
- * Three years of daily downloads for every entry is four megabytes of page, and
- * the chart is some hundreds of pixels wide, so the captured series is reduced
- * to one point a week with the most recent day kept. The service still answers
- * with every day of it.
+ * The service answers with every day the registry publishes, which the chart
+ * renders as it is. A longer series than the chart has pixels for is reduced to
+ * one point a week, with the most recent day kept, so a capture stays small.
  */
 function weekly(points) {
     if (points.length <= 200) return points;

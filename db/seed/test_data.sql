@@ -4,9 +4,9 @@
 -- demonstration manifest is in db/seed/registry_snapshot.sql, which is
 -- generated and loaded after this file.
 --
---   serde, tokio, clap    maintained crates, three years of downloads behind them
+--   serde, tokio, clap    maintained crates, the published window behind them
 --   failure               abandoned, silent since 2020, high risk
---   tiny-config           less than sixty days of downloads, so no forecast
+--   tiny-config           younger than sixty days, so no forecast is produced
 --   solo-crate            two contributors, so the count is withheld on display
 --   urlless-crate         no repository declared in the registry
 --   gitlab-crate          repository hosted outside GitHub
@@ -28,7 +28,7 @@ VALUES
      current_date - 1, current_date - 1, 5235, 0, NULL),
     ('gh_archive', 'succeeded',
      now() - interval '6 hours', now() - interval '3 hours', current_date - 1,
-     current_date - 365, current_date - 1, 48213, 117, 44739242496);
+     current_date - 180, current_date - 1, 48213, 117, 44739242496);
 
 -- A failed run for the degradation path. Older than the successful one.
 INSERT INTO dephealth.ingestion_run
@@ -149,12 +149,15 @@ SELECT p.id,
        (SELECT id FROM dephealth.ingestion_run
          WHERE source = 'crates_io_dump' ORDER BY id LIMIT 1)
   FROM (VALUES
-    ('serde',       1095, 2873354, 0.001061),
-    ('tokio',       1095, 1967184, 0.001136),
-    ('clap',        1095, 2268172, 0.000641),
-    ('failure',     1095,   49070, 0.000425),
-    ('solo-crate',   800,    140, 0.00050),
-    ('tiny-config',  200,    310, 0.00320)
+    -- The series spans the window crates.io publishes and no more, because
+    -- that is all the service ever holds however old the crate is. tiny-config
+    -- is younger than the window and falls under the sixty day floor with it
+    ('serde',         92, 2873354, 0.001061),
+    ('tokio',         92, 1967184, 0.001136),
+    ('clap',          92, 2268172, 0.000641),
+    ('failure',       92,   49070, 0.000425),
+    ('solo-crate',    92,     140, 0.00050),
+    ('tiny-config',   30,     310, 0.00320)
   ) AS profile(name, history_days, base_downloads, daily_drift)
   JOIN dephealth.package p ON p.name = profile.name
   CROSS JOIN LATERAL generate_series(1, profile.history_days) AS g(day_offset);
@@ -254,30 +257,45 @@ SELECT m.id, s.metric, s.value, s.packages
 
 -- Adoption forecasts
 
+-- Derived from the series above rather than stated, so the figure a screen
+-- shows agrees with the chart beside it. The column holds downloads over the
+-- thirty days ending at the horizon, so the trailing month is carried forward
+-- by one month at the rate the two halves of the window imply. A series under
+-- the sixty day floor carries no forecast at all rather than a guess.
 INSERT INTO dephealth.adoption_forecast
     (package_id, model_id, run_id, as_of, horizon_months,
      point_downloads, lower_downloads, upper_downloads,
      history_days, insufficient_history)
-SELECT p.id,
+SELECT w.package_id,
        (SELECT id FROM dephealth.model
          WHERE kind = 'adoption_forecast' AND is_current),
        (SELECT id FROM dephealth.ingestion_run
          WHERE source = 'crates_io_dump' ORDER BY id LIMIT 1),
        current_date - 1,
-       f.horizon_months, f.point, f.lower, f.upper,
-       f.history_days, f.insufficient
-  FROM (VALUES
-    ('serde',        3, 6664068.56,  5797739.65, 7663678.84, 1095, false),
-    ('serde',       12, 8027977.65,  6582941.67, 9713852.96, 1095, false),
-    ('tokio',       12, 5774913.09,  4735428.73, 6987644.84, 1095, false),
-    ('clap',        12, 4605468.09,  3776483.84, 5572616.39, 1095, false),
-    ('failure',     12,   81647.41,    66950.88,   98793.37, 1095, false),
-    ('solo-crate',  12,     247.00,      112.00,     382.00,  800, false),
-    -- under sixty days of history: the forecast is withheld rather than guessed
-    ('tiny-config', 12,       NULL,        NULL,       NULL,   30, true)
-  ) AS f(package_name, horizon_months, point, lower, upper,
-         history_days, insufficient)
-  JOIN dephealth.package p ON p.name = f.package_name;
+       1,
+       round(w.point, 2),
+       round(w.point * 0.82, 2),
+       round(w.point * 1.21, 2),
+       w.history_days,
+       w.history_days < 60
+  FROM (
+      SELECT package_id,
+             history_days,
+             CASE WHEN history_days >= 60
+                  THEN recent * least(greatest(recent / nullif(prior, 0), 0.5), 2.0)
+             END AS point
+        FROM (
+            SELECT package_id,
+                   count(*)::integer AS history_days,
+                   sum(downloads) FILTER (
+                       WHERE day > current_date - 31)::numeric AS recent,
+                   sum(downloads) FILTER (
+                       WHERE day <= current_date - 31
+                         AND day > current_date - 61)::numeric AS prior
+              FROM dephealth.download_daily
+             GROUP BY package_id
+        ) AS s
+  ) AS w;
 
 -- Maintenance risk and its decomposition
 
@@ -290,7 +308,7 @@ SELECT p.id,
        (SELECT id FROM dephealth.ingestion_run
          WHERE source = 'gh_archive' AND status = 'succeeded' ORDER BY id LIMIT 1),
        current_date - 1,
-       365,
+       90,
        r.probability,
        dephealth.abandonment_window_days()
   FROM (VALUES
@@ -365,23 +383,25 @@ INSERT INTO dephealth.report_entry
 SELECT (SELECT id FROM dephealth.report ORDER BY id LIMIT 1),
        e.ordinal, e.package_name, e.package_version, e.depth, e.depth = 0,
        p.id, e.resolved, e.unresolved_reason,
-       e.probability, CASE WHEN e.resolved THEN 365 END,
-       e.forecast, CASE WHEN e.forecast IS NOT NULL THEN 12 END, false,
+       e.probability, CASE WHEN e.resolved THEN 90 END,
+       f.point_downloads, CASE WHEN f.point_downloads IS NOT NULL THEN 1 END,
+       coalesce(f.insufficient_history, false),
        e.contributors, e.days_since
   FROM (VALUES
     (1, 'failure',       '0.1.8',   0, true,  NULL::dephealth.resolution_status,
-        0.9089,   81647.41,  0, 2398),
+        0.9089,  0, 2398),
     (2, 'solo-crate',    '1.1.0',   0, true,  NULL,
-        0.6830,     247.00,  2,   23),
+        0.6830,  2,   23),
     (3, 'serde',         '1.0.228', 0, true,  NULL,
-        0.1010, 8027977.65,  3,    1),
+        0.1010,  3,    1),
     (4, 'clap',          '4.5.49',  0, true,  NULL,
-        0.0768, 4605468.09,  7,    1),
+        0.0768,  7,    1),
     (5, 'urlless-crate', '0.2.0',   1, false, 'no_url_declared',
-        NULL,     NULL,     NULL, NULL)
+        NULL,    NULL, NULL)
   ) AS e(ordinal, package_name, package_version, depth, resolved,
-         unresolved_reason, probability, forecast, contributors, days_since)
-  LEFT JOIN dephealth.package p ON p.name = e.package_name;
+         unresolved_reason, probability, contributors, days_since)
+  LEFT JOIN dephealth.package p ON p.name = e.package_name
+  LEFT JOIN dephealth.adoption_forecast f ON f.package_id = p.id;
 
 INSERT INTO dephealth.report_entry_factor
     (report_id, ordinal, factor, observed_value, contribution)
@@ -428,21 +448,26 @@ SELECT (SELECT id FROM dephealth.report
                '3f690d5ce7edb117aa26141593f99bea58a8ce699d94ef17e5bbf60497f8b1cc')),
        e.ordinal, e.package_name, e.package_version, e.depth, e.depth = 0,
        p.id, e.resolved, e.unresolved_reason,
-       e.probability, CASE WHEN e.resolved THEN 365 END,
-       e.forecast, CASE WHEN e.forecast IS NOT NULL THEN 12 END, false,
+       e.probability, CASE WHEN e.resolved THEN 90 END,
+       -- the same packages as they stood six weeks earlier, so the changes
+       -- view has something to compare: a shade under what they read now
+       round(f.point_downloads * 0.973, 2),
+       CASE WHEN f.point_downloads IS NOT NULL THEN 1 END,
+       coalesce(f.insufficient_history, false),
        e.contributors, e.days_since
   FROM (VALUES
     (1, 'failure',       '0.1.8',   0, true,  NULL::dephealth.resolution_status,
-        0.8840,   79320.00,  0, 2355),
+        0.8840,  0, 2355),
     (2, 'serde',         '1.0.227', 0, true,  NULL,
-        0.0930, 7814000.00,  4,    2),
+        0.0930,  4,    2),
     (3, 'clap',          '4.5.48',  0, true,  NULL,
-        0.0810, 4480000.00,  8,    3),
+        0.0810,  8,    3),
     (4, 'urlless-crate', '0.2.0',   1, false, 'no_url_declared',
-        NULL,     NULL,     NULL, NULL)
+        NULL,    NULL, NULL)
   ) AS e(ordinal, package_name, package_version, depth, resolved,
-         unresolved_reason, probability, forecast, contributors, days_since)
-  LEFT JOIN dephealth.package p ON p.name = e.package_name;
+         unresolved_reason, probability, contributors, days_since)
+  LEFT JOIN dephealth.package p ON p.name = e.package_name
+  LEFT JOIN dephealth.adoption_forecast f ON f.package_id = p.id;
 
 -- A withdrawn report, so a link that once worked differs from one that never
 -- existed.
@@ -467,7 +492,7 @@ INSERT INTO dephealth.report_entry
      distinct_contributors, days_since_last_event)
 SELECT (SELECT id FROM dephealth.report ORDER BY id DESC LIMIT 1),
        e.ordinal, e.package_name, e.package_version, 0, true,
-       p.id, true, e.probability, 365, e.contributors, e.days_since
+       p.id, true, e.probability, 90, e.contributors, e.days_since
   FROM (VALUES
     (1, 'failure', '0.1.8',   0.9680, 0,  1879),
     (2, 'serde',   '1.0.227', 0.0340, 40,    3)

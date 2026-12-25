@@ -193,18 +193,21 @@ async function main() {
         const url = match ? `https://github.com/${match[1]}/${match[2]}` : declared;
         const repo = match ? await activity(match[1], match[2]) : undefined;
 
-        // The registry keeps ninety days, which is too short a base to run a
-        // three year series back from, so the observed ratio between the two
-        // ends of it is bounded before it is compounded
+        // The seeded series spans the window the registry publishes and no
+        // more, because that is all the service ever has: history_days is
+        // bounded by the window however long the crate has existed
+        const history = Math.max(1, Math.min(daily.length, days(info.created_at)));
+
+        // Growth across the window, read from the two ends of it. Bounded so a
+        // crate whose window opens on a release spike does not compound it
         const now = daily.slice(-30).reduce((a, b) => a + b, 0) / 30;
         const before = daily.slice(0, 30).reduce((a, b) => a + b, 0) / 30;
-        // Damped rather than truncated, so the crates keep their differences
-        // instead of all landing on the bound
-        const ratio = before > 0 ? now / before : 1;
-        const annual = Math.min(Math.max(1 + (ratio - 1) * 0.6, 0.8), 1.5);
+        const total = Math.min(Math.max(before > 0 ? now / before : 1, 0.5), 2);
 
-        const history = Math.max(60, Math.min(days(info.created_at), 1095));
-        const total = Math.min(Math.max(annual ** (history / 365), 0.5), 3.5);
+        // The same growth over thirty days, which is the horizon the forecast
+        // is served at. The column holds downloads over the thirty days ending
+        // at the horizon, so the current rate is carried forward by one month
+        const monthly = total ** (30 / history);
         const releaseGap = published ? days(published.created_at) : days(info.updated_at);
 
         const features = {
@@ -224,12 +227,12 @@ async function main() {
             owner: match?.[1],
             repo: match?.[2],
             url: match ? url : null,
+            age: days(info.created_at),
             history,
             now,
-            annual,
             base: now / total,
             drift: (total - 1) / Math.max(1, history - 1),
-            forecast: Math.max(0, now * annual),
+            forecast: Math.max(0, now * 30 * monthly),
             repoActivity: repo,
             features,
             ...assess(features),
@@ -266,8 +269,9 @@ function sql(packages) {
         "-- activity are read from crates.io and from the GitHub API. The risk and",
         "-- the forecast are not: this repository does not implement the two models,",
         "-- so each score is a logistic over the four observed quantities the factor",
-        "-- list names, and each forecast is the linear trend of the observed",
-        `-- downloads at twelve months. Generated on ${today.toISOString().slice(0, 10)}.`,
+        "-- list names, and each forecast carries the observed download rate forward",
+        "-- by one month at the rate the published window itself shows.",
+        `-- Generated on ${today.toISOString().slice(0, 10)}.`,
         "--",
         `-- ${newest.name} is left out of the snapshot. It is the most recently`,
         "-- published crate in the manifest, so it stands for a package the last",
@@ -291,7 +295,7 @@ function sql(packages) {
         [...seenRepo.values()]
             .map(
                 (p) =>
-                    `    ('github.com', ${quote(p.owner)}, ${quote(p.repo)}, ${quote(p.url)}, now() - interval '${Math.min(p.history, 1095)} days')`,
+                    `    ('github.com', ${quote(p.owner)}, ${quote(p.repo)}, ${quote(p.url)}, now() - interval '${p.age} days')`,
             )
             .join(",\n") + "\nON CONFLICT (host, lower(owner), lower(name)) DO NOTHING;",
         "",
@@ -422,7 +426,7 @@ function sql(packages) {
         "         WHERE kind = 'adoption_forecast' AND is_current),",
         "       (SELECT id FROM dephealth.ingestion_run",
         "         WHERE source = 'crates_io_dump' ORDER BY id LIMIT 1),",
-        "       current_date - 1, 12, f.point, f.lower, f.upper, f.history_days, false",
+        "       current_date - 1, 1, f.point, f.lower, f.upper, f.history_days, false",
         "  FROM (VALUES",
     );
 
@@ -448,7 +452,7 @@ function sql(packages) {
         "         WHERE kind = 'maintenance_risk' AND is_current),",
         "       (SELECT id FROM dephealth.ingestion_run",
         "         WHERE source = 'gh_archive' AND status = 'succeeded' ORDER BY id LIMIT 1),",
-        "       current_date - 1, 365, r.probability, dephealth.abandonment_window_days()",
+        "       current_date - 1, 90, r.probability, dephealth.abandonment_window_days()",
         "  FROM (VALUES",
     );
 
